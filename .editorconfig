@@ -1,0 +1,53 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+
+[*.{rs,toml}]
+indent_size = 4
+
+[*.{ts,tsx,mjs,css,html,json,yml,yaml,sh,md}]
+indent_size = 2
+
+[Makefile]
+indent_style = tab
+
+# Written by cargo and pnpm.
+[{Cargo.lock,frontend/pnpm-lock.yaml}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+
+# Written by Inkscape.
+[*.svg]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+
+# Written by frontend/icon/build.mjs.
+[frontend/public/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+
+# License texts kept as published.
+[LICENSE-*]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
