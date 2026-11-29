@@ -146,14 +146,14 @@ mod tests {
 
     #[test]
     fn parses_named_sections_with_paths_resolved_against_the_root() {
-        let content = r#"
-[submodule "libs/foo"]
-	path = libs/foo
-	url = https://example.com/foo.git
-[submodule "vendor-bar"]
-	url = https://example.com/bar.git
-	path = vendor/bar
-"#;
+        let content = "
+[submodule \"libs/foo\"]
+\tpath = libs/foo
+\turl = https://example.com/foo.git
+[submodule \"vendor-bar\"]
+\turl = https://example.com/bar.git
+\tpath = vendor/bar
+";
         let root = Path::new("/repos/app");
         let subs = parse_gitmodules(content, root);
         assert_eq!(
