@@ -110,6 +110,10 @@ responsibility for — is defined in [QUALITY.md](QUALITY.md).
   the ADR indexes (same ADR set, matching slugs, honest links) is a regular
   `cargo test` (`tests/docs.rs`); Japanese is canonical and English bodies
   may be pre-linked before they exist.
+- **editorconfig**: every tracked text file keeps the charset, line endings,
+  final newline, trailing whitespace and indent style its `.editorconfig`
+  sections give it (`.github/scripts/check-editorconfig.sh`); indent size is
+  not checked
 
 The Linux build installs `libwayland-dev` because `rfd` links against the
 system libwayland.
