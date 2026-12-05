@@ -226,6 +226,19 @@ jobs:
           "${{ github.event.pull_request.base.sha || github.event.before }}"
           "${{ github.sha }}"
 
+  editorconfig:
+    name: Files follow .editorconfig
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Examples of the .editorconfig check
+        run: bash .github/scripts/test-editorconfig.sh
+      - name: Check the tracked files
+        run: bash .github/scripts/check-editorconfig.sh
+
   release-scripts:
     # The release workflow only runs on a tag, so its scripts are exercised
     # here, along with the changelog the next release will read.
