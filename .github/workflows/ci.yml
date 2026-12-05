@@ -159,6 +159,9 @@ jobs:
       - run: pnpm test:unit
       - run: pnpm build
       - run: pnpm build-storybook
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:storybook
 
   e2e:
     name: Playwright E2E
