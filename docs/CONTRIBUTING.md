@@ -69,6 +69,7 @@ response bodies are JSON, and `/api/events` is a Server-Sent Events stream.
 $ cargo test                    # Rust: domain / git / server
 $ cd frontend && pnpm test:unit # Vitest: pure frontend functions
 $ cd frontend && pnpm test:e2e  # Playwright E2E (generates fixtures, starts server)
+$ cd frontend && pnpm test:storybook  # Playwright against the built Storybook
 ```
 
 - `domain`: unit tests for lane assignment (empty, linear, branch/merge,
@@ -85,6 +86,9 @@ $ cd frontend && pnpm test:e2e  # Playwright E2E (generates fixtures, starts ser
   (nodes/lanes), commit details and diffs, SSE live updates, fetch, and
   repository add/remove in a real browser. Fixture repository generation and
   server startup are handled by `frontend/e2e/global-setup.ts`.
+- `storybook` (Playwright): opens the output of `pnpm build-storybook`,
+  checks that RepoCard's controls list the props docgen extracted, and
+  renders every story, failing on a console error or a request to `/api`.
 
 When each layer must be green — and what gitreant does and does not take
 responsibility for — is defined in [QUALITY.md](QUALITY.md).
@@ -95,7 +99,8 @@ responsibility for — is defined in [QUALITY.md](QUALITY.md).
 
 - **rust**: `cargo build` + `cargo test` on Linux / macOS / Windows
 - **rustfmt**: `cargo fmt --check`; run `cargo fmt` before committing Rust
-- **web**: frontend `pnpm build` (includes type check) and `pnpm build-storybook`
+- **web**: frontend `pnpm peers check`, `pnpm build` (includes type check),
+  `pnpm build-storybook` and `pnpm test:storybook`
 - **e2e**: Playwright E2E on Ubuntu
 - **docs-tandem**: bilingual documents update together — when both `X.jp.md`
   and `X.md` exist, or `README.md` and `docs/README.jp.md`, a change to one

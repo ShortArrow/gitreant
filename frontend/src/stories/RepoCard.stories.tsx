@@ -26,6 +26,8 @@ const meta: Meta<typeof RepoCard> = {
     loadBody: async () => commitDetail.message.split("\n\n").slice(1).join("\n\n"),
     loadDiff: async () => fileDiff,
     loadCommitDiff: async () => [fileDiff],
+    loadPrs: async () => ({ prs: [], merged: [] }),
+    loadSubmodules: async () => [],
   },
 };
 export default meta;

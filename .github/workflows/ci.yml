@@ -156,9 +156,15 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      # autoInstallPeers is off; install warns about a missing peer only when it
+      # resolves, and exits 0 either way.
+      - run: pnpm peers check
       - run: pnpm test:unit
       - run: pnpm build
       - run: pnpm build-storybook
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:storybook
 
   e2e:
     name: Playwright E2E
