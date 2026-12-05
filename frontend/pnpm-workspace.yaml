@@ -9,3 +9,8 @@ allowBuilds:
 # second YAML document in the lockfile, which several ecosystem tools cannot
 # parse.
 pmOnFail: ignore
+
+# Peers this project does not declare stay uninstalled, optional ones included.
+# Storybook lists the builder docgen packages it no longer uses by default as
+# optional peers; installed, they would bring in code nothing here runs.
+autoInstallPeers: false
