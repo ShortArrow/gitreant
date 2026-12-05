@@ -10,7 +10,6 @@ allowBuilds:
 # parse.
 pmOnFail: ignore
 
-# Peers this project does not declare stay uninstalled, optional ones included.
-# Storybook lists the builder docgen packages it no longer uses by default as
-# optional peers; installed, they would bring in code nothing here runs.
+# A required peer that package.json does not declare is left out rather than
+# installed on pnpm's choice; `pnpm peers check` in CI fails on it.
 autoInstallPeers: false
