@@ -99,8 +99,8 @@ responsibility for — is defined in [QUALITY.md](QUALITY.md).
 
 - **rust**: `cargo build` + `cargo test` on Linux / macOS / Windows
 - **rustfmt**: `cargo fmt --check`; run `cargo fmt` before committing Rust
-- **web**: frontend `pnpm build` (includes type check), `pnpm build-storybook`
-  and `pnpm test:storybook`
+- **web**: frontend `pnpm peers check`, `pnpm build` (includes type check),
+  `pnpm build-storybook` and `pnpm test:storybook`
 - **e2e**: Playwright E2E on Ubuntu
 - **docs-tandem**: bilingual documents update together — when both `X.jp.md`
   and `X.md` exist, or `README.md` and `docs/README.jp.md`, a change to one
