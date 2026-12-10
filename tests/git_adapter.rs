@@ -1386,6 +1386,7 @@ fn diffs_a_file_named_like_an_option() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
     git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
     std::fs::write(dir.join("--stat"), "one\n").unwrap();
     git(dir, &["add", "--", "--stat"]);
     git(dir, &["commit", "-q", "-m", "one"]);
