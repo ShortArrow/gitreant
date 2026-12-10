@@ -1358,6 +1358,44 @@ fn reads_no_file_through_a_linked_directory() {
     assert_eq!(read, None);
 }
 
+/// An untracked link to a file outside the working tree reads as the
+/// address it holds, which is what git would record, and never as the
+/// contents of the file at that address.
+#[cfg(unix)]
+#[test]
+fn reads_a_linked_file_as_its_address() {
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path().join("repo");
+    let outside = tmp.path().join("outside.txt");
+    std::fs::create_dir(&repo).unwrap();
+    std::fs::write(&outside, "SECRET\n").unwrap();
+    git(&repo, &["init", "-q", "-b", "main"]);
+    std::os::unix::fs::symlink(&outside, repo.join("link.txt")).unwrap();
+    let address = outside.to_string_lossy().into_owned();
+
+    let read = read_file(&repo, UNCOMMITTED_ID, "link.txt").expect("read");
+    assert_eq!(read, Some(address.clone()));
+    let diff = read_uncommitted_diff(&repo, "link.txt").expect("diff");
+    assert!(diff.text.contains(&address), "{}", diff.text);
+    assert!(!diff.text.contains("SECRET"), "{}", diff.text);
+}
+
+/// A changed file whose name spells a git option is diffed as a file.
+#[test]
+fn diffs_a_file_named_like_an_option() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    std::fs::write(dir.join("--stat"), "one\n").unwrap();
+    git(dir, &["add", "--", "--stat"]);
+    git(dir, &["commit", "-q", "-m", "one"]);
+    std::fs::write(dir.join("--stat"), "two\n").unwrap();
+
+    let diff = read_uncommitted_diff(dir, "--stat").expect("diff");
+    assert!(diff.text.contains("-one"), "{}", diff.text);
+    assert!(diff.text.contains("+two"), "{}", diff.text);
+}
+
 /// Opening a file reaches only the working tree: not `.git`, not a path
 /// that is not there, and not where a link leads out of the tree.
 #[test]
