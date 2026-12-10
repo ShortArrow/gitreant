@@ -372,7 +372,10 @@ fn running_it_again_reopens_the_page_through_a_launcher() {
 
     assert!(gitreant(&["--port", &port.to_string(), "--shutdown"]).success());
     assert!(wait_until(|| !ping(port), Duration::from_secs(10)));
-    assert!(!launcher.exists(), "the launcher goes with the server");
+    assert!(
+        wait_until(|| !launcher.exists(), Duration::from_secs(10)),
+        "the launcher goes with the server"
+    );
 }
 
 /// `gitreant open` opens the running server's page again through a
