@@ -2273,3 +2273,63 @@ async fn the_server_tells_where_a_commit_parts_from_a_branch() {
     .await
     .unwrap();
 }
+
+/// No spelling of an API path reaches an API handler without the secret:
+/// the check and the router read the same path, so a spelling the check
+/// does not take for an API path is not one the router takes for one
+/// either (ADR 0063).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_spelling_of_an_api_path_answers_without_the_secret() {
+    let (listener, addr) = bind(0).await.unwrap();
+    let port = addr.port();
+    tokio::spawn(async move {
+        serve(
+            listener,
+            AppState::new(Session::new()).with_secret(Secret::from_text(SECRET)),
+        )
+        .await
+        .unwrap();
+    });
+    tokio::task::spawn_blocking(move || {
+        assert!((0..50).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            ping(port)
+        }));
+        let get = |path: &str, token: &str| {
+            http_raw(
+                port,
+                &format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}{token}"),
+            )
+        };
+        let answers_as_the_api = |resp: &str| {
+            resp.starts_with("HTTP/1.1 200")
+                && resp
+                    .to_ascii_lowercase()
+                    .contains("content-type: application/json")
+        };
+        let with_secret = get("/api/list", &format!("\r\nX-Gitreant-Token: {SECRET}"));
+        assert!(answers_as_the_api(&with_secret), "{with_secret}");
+
+        for path in [
+            "/api/list",
+            "/api/list/",
+            "/api/list?token=x",
+            "//api/list",
+            "/./api/list",
+            "/api/./list",
+            "/api/ping/../list",
+            "/api/ping/..%2Flist",
+            "/%61pi/list",
+            "/api%2Flist",
+            "/API/list",
+            "/api;x/list",
+            "/api/about",
+            "/api/events",
+        ] {
+            let resp = get(path, "");
+            assert!(!answers_as_the_api(&resp), "{path}: {resp}");
+        }
+    })
+    .await
+    .unwrap();
+}
