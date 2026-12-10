@@ -1427,6 +1427,7 @@ fn a_ref_named_like_an_option_is_taken_as_a_name() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
     git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
     commit(dir, "one", 1_700_000_000);
     let one = git_stdout(dir, &["rev-parse", "HEAD"]);
     commit(dir, "two", 1_700_000_010);
