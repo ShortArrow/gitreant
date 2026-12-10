@@ -1419,3 +1419,32 @@ fn opens_nothing_through_a_junction() {
 
     assert!(!opens_in_working_tree(&repo, "up/secret.txt"));
 }
+
+/// A tag or a branch whose name reads as an option, which a clone can
+/// bring in, is still deleted, merged and switched to as the ref it names.
+#[test]
+fn a_ref_named_like_an_option_is_taken_as_a_name() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    commit(dir, "one", 1_700_000_000);
+    let one = git_stdout(dir, &["rev-parse", "HEAD"]);
+    commit(dir, "two", 1_700_000_010);
+    let two = git_stdout(dir, &["rev-parse", "HEAD"]);
+    git(dir, &["update-ref", "refs/tags/-d-x", "HEAD"]);
+    git(dir, &["update-ref", "refs/tags/--ff-only", "HEAD"]);
+    git(dir, &["update-ref", "refs/heads/--detach", "HEAD"]);
+    git(dir, &["reset", "-q", "--hard", one.trim()]);
+
+    gitreant::git::delete_tag(dir, "-d-x").unwrap();
+    assert_eq!(git_stdout(dir, &["tag", "-l"]).trim(), "--ff-only");
+
+    gitreant::git::merge(dir, "--ff-only").unwrap();
+    assert_eq!(git_stdout(dir, &["rev-parse", "HEAD"]), two);
+
+    gitreant::git::checkout(dir, "--detach").unwrap();
+    assert_eq!(
+        git_stdout(dir, &["symbolic-ref", "HEAD"]).trim(),
+        "refs/heads/--detach"
+    );
+}
