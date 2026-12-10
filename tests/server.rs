@@ -37,13 +37,16 @@ fn init_repo_with_commit(dir: &Path) {
     run(&["commit", "--allow-empty", "-m", "root"]);
 }
 
+/// Write a whole request in one piece. Written in several, its body can
+/// reach the server after a refusal that never read it has closed the
+/// connection, and the reset then takes the answer with it.
+fn send(stream: &mut TcpStream, request: &str) {
+    stream.write_all(request.as_bytes()).unwrap();
+}
+
 fn http_get(port: u16, path: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    write!(
-        stream,
-        "GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nConnection: close\r\n\r\n"
-    )
-    .unwrap();
+    send(&mut stream, &format!("GET {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nConnection: close\r\n\r\n"));
     let mut resp = String::new();
     stream.read_to_string(&mut resp).unwrap();
     resp
@@ -73,12 +76,8 @@ fn http_first_view(port: u16) -> String {
 
 fn http_request_json(port: u16, method: &str, path: &str, body: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    write!(
-        stream,
-        "{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nConnection: close\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
-        body.len()
-    )
-    .unwrap();
+    send(&mut stream, &format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nConnection: close\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
+        body.len()));
     let mut resp = String::new();
     stream.read_to_string(&mut resp).unwrap();
     resp
@@ -198,11 +197,7 @@ async fn analyzing_progress_streams_over_sse() {
         stream
             .set_read_timeout(Some(std::time::Duration::from_millis(200)))
             .unwrap();
-        write!(
-            stream,
-            "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"
-        )
-        .unwrap();
+        send(&mut stream, &format!("GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"));
         // Give the subscription a moment to register before triggering
         // the reads whose progress it must observe.
         std::thread::sleep(std::time::Duration::from_millis(300));
@@ -299,11 +294,7 @@ async fn refresh_notifies_clients_to_reload() {
         stream
             .set_read_timeout(Some(std::time::Duration::from_millis(200)))
             .unwrap();
-        write!(
-            stream,
-            "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"
-        )
-        .unwrap();
+        send(&mut stream, &format!("GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"));
         std::thread::sleep(std::time::Duration::from_millis(300));
 
         let response = http_post_json(port, "/api/refresh", "");
@@ -1280,11 +1271,7 @@ async fn shutdown_completes_while_an_sse_connection_is_open() {
     // would wait on it forever, so the 1-second grace deadline must kick in.
     let sse = tokio::task::spawn_blocking(move || {
         let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        write!(
-            stream,
-            "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"
-        )
-        .unwrap();
+        send(&mut stream, &format!("GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"));
         let mut first = [0u8; 256];
         let n = stream.read(&mut first).unwrap();
         assert!(
@@ -1594,11 +1581,7 @@ async fn signatures_are_checked_after_the_view_answers() {
         stream
             .set_read_timeout(Some(std::time::Duration::from_millis(200)))
             .unwrap();
-        write!(
-            stream,
-            "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"
-        )
-        .unwrap();
+        send(&mut stream, &format!("GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"));
         std::thread::sleep(std::time::Duration::from_millis(300));
         let first = http_first_view(port);
 
@@ -1679,11 +1662,7 @@ async fn line_counts_arrive_after_the_view_answers() {
         stream
             .set_read_timeout(Some(std::time::Duration::from_millis(200)))
             .unwrap();
-        write!(
-            stream,
-            "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"
-        )
-        .unwrap();
+        send(&mut stream, &format!("GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"));
         std::thread::sleep(std::time::Duration::from_millis(300));
         let first = http_first_view(port);
 
@@ -1730,7 +1709,10 @@ fn http_first_line(port: u16, head: &str) -> String {
     stream
         .set_read_timeout(Some(std::time::Duration::from_secs(5)))
         .unwrap();
-    write!(stream, "{head}\r\nHost: 127.0.0.1:{port}\r\n\r\n").unwrap();
+    send(
+        &mut stream,
+        &format!("{head}\r\nHost: 127.0.0.1:{port}\r\n\r\n"),
+    );
     let mut buf = [0u8; 256];
     let read = stream.read(&mut buf).unwrap();
     let text = String::from_utf8_lossy(&buf[..read]);
@@ -1739,11 +1721,10 @@ fn http_first_line(port: u16, head: &str) -> String {
 
 fn http_raw(port: u16, head: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-    write!(
-        stream,
-        "{head}\r\nConnection: close\r\ncontent-length: 0\r\n\r\n"
-    )
-    .unwrap();
+    send(
+        &mut stream,
+        &format!("{head}\r\nConnection: close\r\ncontent-length: 0\r\n\r\n"),
+    );
     let mut resp = String::new();
     stream.read_to_string(&mut resp).unwrap();
     resp
@@ -1824,14 +1805,15 @@ async fn the_page_opens_with_the_secret_posted_to_it() {
         let post = |host: &str, origin: &str, token: &str| {
             let body = format!("token={token}");
             let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-            write!(
-                stream,
-                "POST / HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\n\
+            send(
+                &mut stream,
+                &format!(
+                    "POST / HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\n\
                  Content-Type: application/x-www-form-urlencoded\r\n\
                  Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            )
-            .unwrap();
+                    body.len()
+                ),
+            );
             let mut resp = String::new();
             stream.read_to_string(&mut resp).unwrap();
             resp
@@ -1979,12 +1961,8 @@ async fn the_list_says_how_each_repository_came() {
         let from_page = |path: &str, reason: &str| {
             let body = serde_json::json!({ "path": path, "reason": reason }).to_string();
             let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-            write!(
-                stream,
-                "POST /api/repos HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\nX-Gitreant-Token: {SECRET}\r\nConnection: close\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
-                body.len()
-            )
-            .unwrap();
+            send(&mut stream, &format!("POST /api/repos HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: http://127.0.0.1:{port}\r\nX-Gitreant-Token: {SECRET}\r\nConnection: close\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{body}",
+                body.len()));
             let mut resp = String::new();
             stream.read_to_string(&mut resp).unwrap();
             assert!(resp.starts_with("HTTP/1.1 200"), "{resp}");
@@ -2167,11 +2145,7 @@ async fn a_counted_batch_carries_its_counts() {
         stream
             .set_read_timeout(Some(std::time::Duration::from_millis(200)))
             .unwrap();
-        write!(
-            stream,
-            "GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"
-        )
-        .unwrap();
+        send(&mut stream, &format!("GET /api/events HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Gitreant-Token: {SECRET}\r\nAccept: text/event-stream\r\n\r\n"));
         std::thread::sleep(std::time::Duration::from_millis(300));
         http_first_view(port);
         let mut buf = Vec::new();
