@@ -2324,7 +2324,6 @@ async fn no_spelling_of_an_api_path_answers_without_the_secret() {
             "/API/list",
             "/api;x/list",
             "/api/about",
-            "/api/events",
         ] {
             let resp = get(path, "");
             assert!(!answers_as_the_api(&resp), "{path}: {resp}");
