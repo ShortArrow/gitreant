@@ -1001,9 +1001,12 @@ async fn checkout_and_merge_endpoints_mutate_the_repository() {
     let log = tokio::task::spawn_blocking(move || http_get(port, "/api/log"))
         .await
         .unwrap();
-    assert!(log.contains("switch topic"), "checkout not logged: {log}");
     assert!(
-        log.contains("merge --no-edit main"),
+        log.contains("switch --end-of-options topic"),
+        "checkout not logged: {log}"
+    );
+    assert!(
+        log.contains("merge --no-edit --end-of-options main"),
         "merge not logged: {log}"
     );
 
@@ -1108,7 +1111,10 @@ async fn branch_create_endpoint_adds_a_branch_without_checkout() {
     let log = tokio::task::spawn_blocking(move || http_get(port, "/api/log"))
         .await
         .unwrap();
-    assert!(log.contains("branch topic"), "not logged: {log}");
+    assert!(
+        log.contains("branch --end-of-options topic"),
+        "not logged: {log}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1188,8 +1194,14 @@ async fn tag_endpoints_create_and_delete_tags() {
     let log = tokio::task::spawn_blocking(move || http_get(port, "/api/log"))
         .await
         .unwrap();
-    assert!(log.contains("tag v9.9"), "create not logged: {log}");
-    assert!(log.contains("tag -d v9.9"), "delete not logged: {log}");
+    assert!(
+        log.contains("tag --end-of-options v9.9"),
+        "create not logged: {log}"
+    );
+    assert!(
+        log.contains("tag -d --end-of-options v9.9"),
+        "delete not logged: {log}"
+    );
     let resp = tokio::task::spawn_blocking(move || {
         http_post_json(
             port,

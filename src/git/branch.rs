@@ -8,20 +8,25 @@ use std::path::Path;
 
 use super::command::{git, Locks};
 
+/// Placed before a ref name a request or a repository supplies, so git
+/// reads the name as a name even when it starts with `-`: a clone can bring
+/// in a tag called `--ff-only`.
+pub(super) const END_OF_OPTIONS: &str = "--end-of-options";
+
 /// `git switch` arguments for `reference`; remote-tracking refs (with a "/")
 /// cannot be switched to directly, so they detach.
 fn checkout_args(reference: &str) -> Vec<&str> {
     if reference.contains('/') {
-        vec!["switch", "--detach", reference]
+        vec!["switch", "--detach", END_OF_OPTIONS, reference]
     } else {
-        vec!["switch", reference]
+        vec!["switch", END_OF_OPTIONS, reference]
     }
 }
 
 /// `--no-edit` keeps git from opening an editor for the merge message; the
 /// server has no terminal to host one.
 fn merge_args(reference: &str) -> Vec<&str> {
-    vec!["merge", "--no-edit", reference]
+    vec!["merge", "--no-edit", END_OF_OPTIONS, reference]
 }
 
 pub(super) fn command_line(path: &Path, args: &[&str]) -> String {
@@ -77,7 +82,7 @@ pub fn merge_command(path: &Path, reference: &str) -> String {
 }
 
 fn create_branch_args<'a>(name: &'a str, commit: &'a str) -> Vec<&'a str> {
-    vec!["branch", name, commit]
+    vec!["branch", END_OF_OPTIONS, name, commit]
 }
 
 /// The command line `create_branch` executes, for the command log.
@@ -105,12 +110,12 @@ mod tests {
         let repo = PathBuf::from("/repos/demo");
         assert_eq!(
             checkout_command(&repo, "feature"),
-            "git -C /repos/demo switch feature"
+            "git -C /repos/demo switch --end-of-options feature"
         );
         // A remote-tracking ref cannot be switched to directly; it detaches.
         assert_eq!(
             checkout_command(&repo, "origin/main"),
-            "git -C /repos/demo switch --detach origin/main"
+            "git -C /repos/demo switch --detach --end-of-options origin/main"
         );
     }
 
@@ -139,7 +144,7 @@ mod tests {
     fn merge_names_the_reference() {
         assert_eq!(
             merge_command(&PathBuf::from("/repos/demo"), "origin/main"),
-            "git -C /repos/demo merge --no-edit origin/main"
+            "git -C /repos/demo merge --no-edit --end-of-options origin/main"
         );
     }
 
@@ -147,7 +152,7 @@ mod tests {
     fn create_branch_names_branch_and_commit() {
         assert_eq!(
             create_branch_command(&PathBuf::from("/repos/demo"), "topic", "abc123"),
-            "git -C /repos/demo branch topic abc123"
+            "git -C /repos/demo branch --end-of-options topic abc123"
         );
     }
 }
