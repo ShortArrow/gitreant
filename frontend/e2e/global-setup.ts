@@ -110,6 +110,7 @@ function makeRepoF(): { origin: string; clone: string } {
   git(tmpDir, ["clone", "-q", "repoF-origin", "repoF"]);
   const clone = path.join(tmpDir, "repoF");
   git(clone, ["config", "commit.gpgsign", "false"]);
+  git(clone, ["config", "tag.gpgsign", "false"]);
   git(clone, ["tag", "vlocal"]);
   return { origin, clone }; // 1 commit
 }
