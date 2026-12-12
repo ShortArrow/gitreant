@@ -30,6 +30,7 @@ fn init_repo_with_commit(dir: &Path) {
     };
     run(&["init", "-q", "-b", "main"]);
     run(&["config", "commit.gpgsign", "false"]);
+    run(&["config", "tag.gpgsign", "false"]);
     // Repo-local identity: server-side merges create commits and CI runners
     // have no global git config.
     run(&["config", "user.name", "T"]);
@@ -719,6 +720,7 @@ async fn fetch_endpoint_updates_remote_refs() {
     run(&origin, &["tag", "vremote"]);
     run(tmp.path(), &["clone", "-q", "origin", "clone"]);
     let clone = tmp.path().join("clone");
+    run(&clone, &["config", "tag.gpgsign", "false"]);
     run(&clone, &["tag", "vlocal"]);
 
     // A tag on a second, non-origin remote must be named by that remote,

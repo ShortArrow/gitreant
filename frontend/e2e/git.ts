@@ -46,6 +46,7 @@ export function initRepo(dir: string): string {
   mkdirSync(dir, { recursive: true });
   git(dir, ["init", "-q", "-b", "main"]);
   git(dir, ["config", "commit.gpgsign", "false"]);
+  git(dir, ["config", "tag.gpgsign", "false"]);
   git(dir, ["config", "user.name", "Tester"]);
   git(dir, ["config", "user.email", "tester@example.com"]);
   return dir;
