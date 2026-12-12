@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  blobPermalink,
   diffBlocks,
   diffCounts,
   eolChange,
@@ -237,6 +238,25 @@ test("a permalink reads as a Markdown or a Typst link named by its lines", () =>
     String.raw`#link("https://github.com/o/r/blob/abc/src/a_b.ts#L3-L5")[src/a\_b.ts\#L3-L5]`,
   );
   expect(typstLink('u"x', "a")).toBe('#link("u\\"x")[a]');
+});
+
+test("a permalink spells its path so the address still names the file", () => {
+  const blob = (path: string) =>
+    blobPermalink("https://github.com/o/r", "abc", path, "#L3");
+  expect(blob("src/a_b.ts")).toBe(
+    "https://github.com/o/r/blob/abc/src/a_b.ts#L3",
+  );
+  // A # would start the fragment early, a ? the query, a space end the link.
+  expect(blob("C#/a b?.cs")).toBe(
+    "https://github.com/o/r/blob/abc/C%23/a%20b%3F.cs#L3",
+  );
+  expect(blob("100%/日本.md")).toBe(
+    "https://github.com/o/r/blob/abc/100%25/%E6%97%A5%E6%9C%AC.md#L3",
+  );
+  // A parenthesis would end a Markdown link's address early.
+  expect(markdownLink(blob("a (1).ts"), "a (1).ts#L3")).toBe(
+    "[a (1).ts#L3](https://github.com/o/r/blob/abc/a%20%281%29.ts#L3)",
+  );
 });
 
 describe("diffBlocks", () => {

@@ -146,9 +146,26 @@ export function permalinkFragment(
   return end > start ? `#L${start}-L${end}` : `#L${start}`;
 }
 
-/** `url` as a Markdown link reading `label`, its brackets escaped. */
+/** The address of the lines `fragment` names in the file at `path`, as of
+ * `commit`, on the GitHub repository at `repoUrl`. Each segment of the path
+ * is percent-encoded, so a `#`, a `?` or a space in a name stays part of
+ * the name. */
+export function blobPermalink(
+  repoUrl: string,
+  commit: string,
+  path: string,
+  fragment: string,
+): string {
+  const spelled = path.split("/").map(encodeURIComponent).join("/");
+  return `${repoUrl}/blob/${commit}/${spelled}${fragment}`;
+}
+
+/** `url` as a Markdown link reading `label`: the label's brackets escaped,
+ * and the address's parentheses percent-encoded, where either would end
+ * its part of the link early. */
 export function markdownLink(url: string, label: string): string {
-  return `[${label.replace(/[\\[\]]/g, "\\$&")}](${url})`;
+  const address = url.replace(/\(/g, "%28").replace(/\)/g, "%29");
+  return `[${label.replace(/[\\[\]]/g, "\\$&")}](${address})`;
 }
 
 /** `url` as a Typst link reading `label`: the label escaped where Typst
