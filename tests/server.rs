@@ -1256,6 +1256,174 @@ async fn prs_endpoint_answers_empty_without_github_and_404_for_unknown_repos() {
     assert!(resp.contains("404"), "response: {resp}");
 }
 
+/// A server that shows the repository at `dir`: the port it answers on and
+/// the repository's id.
+async fn serving(dir: &Path) -> (u16, String) {
+    let (listener, addr) = bind(0).await.unwrap();
+    let port = addr.port();
+    let mut session = Session::new();
+    let (id, _) = session.add(dir).unwrap();
+    tokio::spawn(async move {
+        serve(
+            listener,
+            AppState::new(session).with_secret(Secret::from_text(SECRET)),
+        )
+        .await
+        .unwrap();
+    });
+    let up = tokio::task::spawn_blocking(move || {
+        (0..50).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            ping(port)
+        })
+    })
+    .await
+    .unwrap();
+    assert!(up, "server did not come up");
+    (port, id)
+}
+
+/// The JSON a response carries after its headers.
+fn json_of(response: &str) -> serde_json::Value {
+    let body = response.split("\r\n\r\n").nth(1).expect("a body");
+    serde_json::from_str(body).unwrap_or_else(|e| panic!("{e}: {response}"))
+}
+
+fn git_in(dir: &Path, args: &[&str]) -> String {
+    let out = Command::new("git")
+        .current_dir(dir)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?} failed");
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_file_endpoint_reads_a_committed_file_or_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_repo_with_commit(tmp.path());
+    std::fs::write(tmp.path().join("a.txt"), "hello\n").unwrap();
+    git_in(tmp.path(), &["add", "a.txt"]);
+    git_in(tmp.path(), &["commit", "-q", "-m", "add a"]);
+    let head = git_in(tmp.path(), &["rev-parse", "HEAD"]);
+    let (port, id) = serving(tmp.path()).await;
+
+    let (present, absent, unknown_commit, unknown_repo) = tokio::task::spawn_blocking(move || {
+        let ask = |repo: &str, commit: &str, path: &str| {
+            let body = serde_json::json!({ "repo": repo, "id": commit, "path": path });
+            http_post_json(port, "/api/file", &body.to_string())
+        };
+        (
+            ask(&id, &head, "a.txt"),
+            ask(&id, &head, "missing.txt"),
+            ask(&id, &"0".repeat(40), "a.txt"),
+            ask("nope", &head, "a.txt"),
+        )
+    })
+    .await
+    .unwrap();
+
+    assert!(present.contains("200 OK"), "{present}");
+    assert_eq!(json_of(&present)["text"], "hello\n");
+    assert!(absent.contains("200 OK"), "{absent}");
+    assert!(json_of(&absent)["text"].is_null(), "{absent}");
+    assert!(
+        unknown_commit.starts_with("HTTP/1.1 404"),
+        "{unknown_commit}"
+    );
+    assert!(unknown_repo.starts_with("HTTP/1.1 404"), "{unknown_repo}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_status_endpoint_counts_what_a_repository_has_not_pushed() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_repo_with_commit(tmp.path());
+    for name in ["one.txt", "two.txt", "three.txt"] {
+        std::fs::write(tmp.path().join(name), "hi\n").unwrap();
+    }
+    git_in(tmp.path(), &["branch", "feature"]);
+    let (port, id) = serving(tmp.path()).await;
+
+    let (known, unknown) = tokio::task::spawn_blocking(move || {
+        let ask = |repo: &str| {
+            let body = serde_json::json!({ "repo": repo });
+            http_post_json(port, "/api/status", &body.to_string())
+        };
+        (ask(&id), ask("nope"))
+    })
+    .await
+    .unwrap();
+
+    assert!(known.contains("200 OK"), "{known}");
+    let status = json_of(&known);
+    assert_eq!(status["dirty"], 3, "three untracked files");
+    assert_eq!(
+        status["local_branches"], 2,
+        "main and feature track nothing"
+    );
+    assert_eq!(status["unpushed"], 1, "the root commit");
+    assert!(unknown.starts_with("HTTP/1.1 404"), "{unknown}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_removed_repository_leaves_the_list_and_answers_no_more() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_repo_with_commit(tmp.path());
+    let (port, id) = serving(tmp.path()).await;
+
+    let (removed, list, status) = tokio::task::spawn_blocking(move || {
+        let named = serde_json::json!({ "path": id }).to_string();
+        let removed = http_request_json(port, "DELETE", "/api/repos", &named);
+        let asked = serde_json::json!({ "repo": id }).to_string();
+        (
+            removed,
+            http_get(port, "/api/list"),
+            http_post_json(port, "/api/status", &asked),
+        )
+    })
+    .await
+    .unwrap();
+
+    assert!(removed.contains("200 OK"), "{removed}");
+    assert_eq!(json_of(&removed), serde_json::json!([]));
+    assert_eq!(json_of(&list), serde_json::json!([]));
+    assert!(status.starts_with("HTTP/1.1 404"), "{status}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_tag_that_exists_is_refused_with_what_git_said() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_repo_with_commit(tmp.path());
+    let head = git_in(tmp.path(), &["rev-parse", "HEAD"]);
+    let (port, id) = serving(tmp.path()).await;
+
+    let (first, second, log) = tokio::task::spawn_blocking(move || {
+        let body = serde_json::json!({ "repo": id, "name": "v1", "commit": head }).to_string();
+        (
+            http_post_json(port, "/api/tag", &body),
+            http_post_json(port, "/api/tag", &body),
+            http_get(port, "/api/log"),
+        )
+    })
+    .await
+    .unwrap();
+
+    assert_eq!(json_of(&first)["ok"], true, "{first}");
+    assert!(second.contains("200 OK"), "{second}");
+    assert_eq!(json_of(&second)["ok"], false, "{second}");
+    let message = json_of(&second)["message"].as_str().unwrap().to_string();
+    assert!(message.contains("already exists"), "{message}");
+    let entries = json_of(&log);
+    let failed = entries
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["ok"] == false)
+        .expect("the failed command in the log");
+    assert_eq!(failed["message"], message.as_str());
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shutdown_completes_while_an_sse_connection_is_open() {
     let (listener, addr) = bind(0).await.unwrap();
