@@ -95,6 +95,12 @@ test.describe.serial("gitreant UI", () => {
     await page.goto(`/#token=${fixtures.secret}`);
   });
 
+  // A handler still answering when its test ends fails the test after it,
+  // and in a serial run every test after that one is skipped.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("the page keeps the secret its address hands over", async ({ page }) => {
     // Taken out of the address, so it stays out of history.
     await expect(page.locator('[data-repo-name="repoA"]')).toBeVisible();
@@ -1949,7 +1955,6 @@ test.describe.serial("gitreant UI", () => {
       "Lines are not counted: the server finds no git",
     );
     await page.getByTestId("cumulative-toggle").click();
-    await page.unroute("**/api/view");
   });
 
   test("counts finished before the event stream connects still show", async ({
@@ -1966,7 +1971,7 @@ test.describe.serial("gitreant UI", () => {
     await expect(page.locator('[data-tab-name="repoU"]')).toBeVisible();
     await expect(page.getByTestId("commit-stat")).toHaveText("+3 −0");
 
-    await page.unroute("**/api/events");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     const repoU = page.locator('[data-repo-name="repoU"]');
     await repoU.hover();
     await repoU.getByTestId("repo-remove").click();
@@ -1993,7 +1998,7 @@ test.describe.serial("gitreant UI", () => {
     await page.waitForTimeout(2000);
     await expect(stat).toHaveText("+2 −0");
 
-    await page.unroute("**/api/view");
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     const repoV = page.locator('[data-repo-name="repoV"]');
     await repoV.hover();
     await repoV.getByTestId("repo-remove").click();
@@ -2766,7 +2771,6 @@ test.describe.serial("gitreant UI", () => {
     await expect(item).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("ref-menu")).toHaveCount(0);
-    await page.unroute("**/api/prs");
   });
 
   test("a branch with an open PR links to its GitHub page", async ({
