@@ -242,8 +242,7 @@ test("squashLinks stack overlapping corridors on separate lanes", () => {
 test("squashLinks block only an edge's vertical run, not its bend rows", () => {
   // A fork edge (child in lane 1, parent at row 3 lane 0) runs vertically in
   // lane 1 over rows 0..2 and BENDS AWAY at row 3. A corridor needing only
-  // row 3 fits in lane 1 — over-blocking the bend row used to push it off
-  // by one lane.
+  // row 3 fits in lane 1, since the bend row is not blocked.
   const forked = repoWith({
     lane_count: 2,
     commits: [

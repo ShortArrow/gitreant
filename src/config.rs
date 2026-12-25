@@ -19,7 +19,8 @@ pub struct Editor {
 }
 
 /// The directory the file lives in, where the XDG base directories put
-/// configuration, on every system alike.
+/// configuration, on every system alike. `None` when the environment names
+/// neither that directory nor a home to put it under.
 pub fn dir() -> Option<PathBuf> {
     dir_from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
 }
