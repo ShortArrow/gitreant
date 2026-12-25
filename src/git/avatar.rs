@@ -7,7 +7,7 @@
 
 use std::process::Command;
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 const NOREPLY_SUFFIX: &str = "@users.noreply.github.com";
 
