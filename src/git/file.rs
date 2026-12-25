@@ -5,6 +5,7 @@ use std::path::Path;
 
 use super::detail::{blob_id_at, find_commit, load_blob};
 use super::diff_attributes::DiffAttributes;
+use super::repo::open;
 use super::uncommitted::{
     in_working_tree, read_untracked, uncommitted_paths, READ_LIMIT, UNCOMMITTED_ID,
 };
@@ -15,7 +16,7 @@ use super::uncommitted::{
 /// working tree's root, since the changes are listed relative to it, and
 /// is spelled as [`super::uncommitted::read_uncommitted_diff`] requires.
 pub fn read_file(path: &Path, id: &str, file: &str) -> Result<Option<String>, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
     let data = if id == UNCOMMITTED_ID {
         if !is_changed(path, file) {
             return Ok(None);
