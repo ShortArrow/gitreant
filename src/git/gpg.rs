@@ -43,8 +43,8 @@ fn configured(read: impl Fn(&str) -> Option<String>) -> Option<(&'static str, St
         .find_map(|key| read(key).map(|value| (key, value)))
 }
 
-/// `name` itself when it names a directory, else the first match on
-/// `path`, trying `.exe` too on Windows.
+/// `name` itself when it is a path, having a separator in it, else the
+/// first match on `path`, trying `.exe` too on Windows.
 fn find_on_path(name: &str, path: &str, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     if name.contains(['/', '\\']) {
         return Some(PathBuf::from(name));
