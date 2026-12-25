@@ -236,7 +236,7 @@ impl AppState {
             let changed = tokio::task::spawn_blocking(move || {
                 let mut changed = false;
                 for (id, path) in fresh {
-                    let map = fold_tag_remotes(&path);
+                    let map = fold_tag_remotes(crate::git::tag_remotes(&path));
                     changed |= !map.is_empty();
                     worker
                         .remote_tags
@@ -684,9 +684,11 @@ fn light_list(state: &AppState) -> Vec<RepoListEntry> {
 /// Fold every remote's tag listing into a tag→remote map, preferring
 /// `origin` when a tag is on several remotes. Best effort: a remote whose
 /// `ls-remote` failed contributes nothing.
-fn fold_tag_remotes(path: &std::path::Path) -> HashMap<String, String> {
+fn fold_tag_remotes(
+    listings: impl IntoIterator<Item = crate::git::RemoteTagList>,
+) -> HashMap<String, String> {
     let mut map = HashMap::new();
-    for listing in crate::git::tag_remotes(path) {
+    for listing in listings {
         if let Ok(tags) = listing.result {
             for tag in tags {
                 let entry = map.entry(tag).or_insert_with(|| listing.remote.clone());
@@ -1347,26 +1349,17 @@ async fn fetch_remotes(State(state): State<AppState>) -> Json<FetchResponse> {
                 // Refresh which remote (if any) each tag was pushed to, so the
                 // views can mark pushed tags apart from local-only ones and
                 // name the remote. origin wins when a tag is on several.
-                let mut tag_remotes: HashMap<String, String> = HashMap::new();
-                for listing in crate::git::tag_remotes(&path) {
+                let listings = crate::git::tag_remotes(&path);
+                for listing in &listings {
                     logger.push_log(CommandLogEntry {
                         time: epoch_now(),
                         repo: repo.clone(),
-                        command: listing.command,
+                        command: listing.command.clone(),
                         ok: listing.result.is_ok(),
                         message: listing.result.as_ref().err().cloned().unwrap_or_default(),
                     });
-                    if let Ok(tags) = listing.result {
-                        for tag in tags {
-                            let entry = tag_remotes
-                                .entry(tag)
-                                .or_insert_with(|| listing.remote.clone());
-                            if listing.remote == "origin" {
-                                *entry = "origin".to_string();
-                            }
-                        }
-                    }
                 }
+                let tag_remotes = fold_tag_remotes(listings);
                 logger
                     .remote_tags
                     .lock()
