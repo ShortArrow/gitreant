@@ -1448,3 +1448,42 @@ fn a_last_line_without_a_newline_is_counted() {
         Some(2)
     );
 }
+
+#[test]
+fn an_unconfigured_diff_driver_leaves_binary_to_the_content() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(dir.join(".gitattributes"), "*.x diff=nodriver\n").unwrap();
+    std::fs::write(dir.join("a.x"), b"one\0\n").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    let head = read_repo(dir).expect("read repo").commits[0].id.clone();
+    assert_eq!(read_file(dir, &head, "a.x").expect("a.x"), None);
+}
+
+#[test]
+fn only_a_nul_byte_within_the_first_8000_bytes_makes_a_file_binary() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    git(dir, &["config", "core.autocrlf", "false"]);
+    let mut late = vec![b'a'; 8000];
+    late.push(0);
+    let mut early = vec![b'a'; 7999];
+    early.push(0);
+    std::fs::write(dir.join("late.txt"), &late).unwrap();
+    std::fs::write(dir.join("early.txt"), &early).unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    let head = read_repo(dir).expect("read repo").commits[0].id.clone();
+    assert_eq!(
+        read_file(dir, &head, "late.txt")
+            .expect("late")
+            .map(|t| t.len()),
+        Some(8001)
+    );
+    assert_eq!(read_file(dir, &head, "early.txt").expect("early"), None);
+}

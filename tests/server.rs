@@ -2614,3 +2614,9 @@ async fn fetch_names_origin_for_a_tag_on_several_remotes() {
     assert_eq!(find("v2", "tag")["remote"], "backup");
     assert!(find("v2", "branch").get("remote").is_none(), "{body}");
 }
+
+#[tokio::test]
+async fn binds_only_the_loopback_interface() {
+    let (_listener, addr) = bind(0).await.unwrap();
+    assert!(addr.ip().is_loopback(), "bound {addr}");
+}
