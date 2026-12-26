@@ -150,4 +150,12 @@ mod tests {
             "git -C /repos/demo branch topic abc123"
         );
     }
+
+    #[test]
+    fn a_detached_checkout_refuses_an_option_as_long_as_a_commit_id() {
+        assert!(commit_id(&"-".repeat(40)).is_err());
+        let option = format!("--orphan={}", "a".repeat(31));
+        assert_eq!(option.len(), 40);
+        assert!(commit_id(&option).is_err());
+    }
 }

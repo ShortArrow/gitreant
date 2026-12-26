@@ -641,4 +641,13 @@ mod tests {
         assert!(pos(newer) < pos(untracked));
         assert!(pos(stash) < pos(untracked));
     }
+
+    #[test]
+    fn a_parent_outside_the_read_is_dropped() {
+        let tip = oid("aaaaaaaa0000000000000000000000000000ffff");
+        let missing = oid("bbbbbbbb0000000000000000000000000000ffff");
+        let ordered = topological_order(vec![raw(tip, &[missing], 1000)]);
+        assert_eq!(ordered.len(), 1);
+        assert!(ordered[0].parents.is_empty(), "{:?}", ordered[0].parents);
+    }
 }

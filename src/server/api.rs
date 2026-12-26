@@ -1784,4 +1784,56 @@ mod tests {
         assert!(resolve_reveal_target(root, Some("a/../../b")).is_err());
         assert!(resolve_reveal_target(root, Some("/etc/passwd")).is_err());
     }
+
+    #[test]
+    fn the_command_log_keeps_only_the_newest_entries() {
+        let state = AppState::new(Session::new());
+        for n in 0..=COMMAND_LOG_CAPACITY {
+            state.push_log(CommandLogEntry {
+                time: n as i64,
+                repo: String::new(),
+                command: format!("c{n}"),
+                ok: true,
+                message: String::new(),
+            });
+        }
+        let log = state.command_log.lock().unwrap();
+        assert_eq!(log.len(), COMMAND_LOG_CAPACITY);
+        assert_eq!(log.front().unwrap().command, "c1");
+    }
+
+    #[test]
+    fn a_tag_on_origin_and_another_remote_is_named_by_origin() {
+        let tmp = tempfile::tempdir().unwrap();
+        let git = |dir: &Path, args: &[&str]| {
+            let status = std::process::Command::new("git")
+                .current_dir(dir)
+                .args(args)
+                .env("GIT_AUTHOR_NAME", "T")
+                .env("GIT_AUTHOR_EMAIL", "t@e.com")
+                .env("GIT_COMMITTER_NAME", "T")
+                .env("GIT_COMMITTER_EMAIL", "t@e.com")
+                .status()
+                .unwrap();
+            assert!(status.success(), "git {args:?} failed");
+        };
+        let clone = tmp.path().join("clone");
+        std::fs::create_dir(&clone).unwrap();
+        git(&clone, &["init", "-q", "-b", "main"]);
+        git(&clone, &["config", "commit.gpgsign", "false"]);
+        git(&clone, &["config", "tag.gpgsign", "false"]);
+        git(&clone, &["config", "push.gpgsign", "false"]);
+        git(&clone, &["commit", "-q", "--allow-empty", "-m", "root"]);
+        git(&clone, &["tag", "v1"]);
+        for remote in ["backup", "origin"] {
+            let bare = tmp.path().join(remote).to_string_lossy().into_owned();
+            git(tmp.path(), &["init", "-q", "--bare", &bare]);
+            git(&clone, &["remote", "add", remote, &bare]);
+            git(&clone, &["push", "-q", remote, "refs/tags/v1"]);
+        }
+        assert_eq!(
+            fold_tag_remotes(&clone).get("v1").map(String::as_str),
+            Some("origin")
+        );
+    }
 }

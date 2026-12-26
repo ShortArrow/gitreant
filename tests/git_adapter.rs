@@ -1419,3 +1419,87 @@ fn opens_nothing_through_a_junction() {
 
     assert!(!opens_in_working_tree(&repo, "up/secret.txt"));
 }
+
+#[test]
+fn commits_a_remote_already_has_are_not_unpushed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    commit(dir, "root", 1000);
+    git(dir, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    assert_eq!(read_status(dir).unpushed, 0);
+    commit(dir, "local", 1001);
+    assert_eq!(read_status(dir).unpushed, 1);
+}
+
+#[test]
+fn a_last_line_without_a_newline_is_counted() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(dir.join("a.txt"), "one\ntwo").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    let head = read_repo(dir).expect("read repo").commits[0].id.clone();
+    assert_eq!(
+        read_file_diff(dir, &head, "a.txt").expect("diff").lines,
+        Some(2)
+    );
+}
+
+#[test]
+fn an_unconfigured_diff_driver_leaves_binary_to_the_content() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(dir.join(".gitattributes"), "*.x diff=nodriver\n").unwrap();
+    std::fs::write(dir.join("a.x"), b"one\0\n").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    let head = read_repo(dir).expect("read repo").commits[0].id.clone();
+    assert_eq!(read_file(dir, &head, "a.x").expect("a.x"), None);
+}
+
+#[test]
+fn only_a_nul_byte_within_the_first_8000_bytes_makes_a_file_binary() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    git(dir, &["config", "core.autocrlf", "false"]);
+    let mut late = vec![b'a'; 8000];
+    late.push(0);
+    let mut early = vec![b'a'; 7999];
+    early.push(0);
+    std::fs::write(dir.join("late.txt"), &late).unwrap();
+    std::fs::write(dir.join("early.txt"), &early).unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    let head = read_repo(dir).expect("read repo").commits[0].id.clone();
+    assert_eq!(
+        read_file(dir, &head, "late.txt")
+            .expect("late")
+            .map(|t| t.len()),
+        Some(8001)
+    );
+    assert_eq!(read_file(dir, &head, "early.txt").expect("early"), None);
+}
+
+#[test]
+fn a_file_deleted_in_the_working_tree_has_no_lines_on_its_new_side() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(dir.join("gone.txt"), "a\nb\n").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    std::fs::remove_file(dir.join("gone.txt")).unwrap();
+
+    let gone = read_uncommitted_diff(dir, "gone.txt").expect("gone diff");
+    assert_eq!(gone.status, "D");
+    assert_eq!(gone.lines, Some(0));
+}

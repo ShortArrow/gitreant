@@ -118,4 +118,10 @@ mod tests {
         assert_eq!(parse_avatar_output(""), None);
         assert_eq!(parse_avatar_output("not-a-url"), None);
     }
+
+    #[test]
+    fn a_login_with_other_characters_has_no_avatar() {
+        assert_eq!(noreply_avatar_url("a/../b@users.noreply.github.com"), None);
+        assert_eq!(noreply_avatar_url("o.c@users.noreply.github.com"), None);
+    }
 }
