@@ -590,7 +590,7 @@ mod tests {
         let pos = |id: gix::ObjectId| {
             ordered
                 .iter()
-                .position(|c| c.id == id.to_string())
+                .position(|c| c.id == id)
                 .unwrap_or_else(|| panic!("{id} missing from order"))
         };
         assert!(
@@ -630,7 +630,7 @@ mod tests {
         let pos = |id: gix::ObjectId| {
             ordered
                 .iter()
-                .position(|c| c.id == id.to_string())
+                .position(|c| c.id == id)
                 .unwrap_or_else(|| panic!("{id} missing from order"))
         };
         assert!(pos(child) < pos(newer));
