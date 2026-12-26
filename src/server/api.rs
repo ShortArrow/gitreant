@@ -1784,4 +1784,21 @@ mod tests {
         assert!(resolve_reveal_target(root, Some("a/../../b")).is_err());
         assert!(resolve_reveal_target(root, Some("/etc/passwd")).is_err());
     }
+
+    #[test]
+    fn the_command_log_keeps_only_the_newest_entries() {
+        let state = AppState::new(Session::new());
+        for n in 0..=COMMAND_LOG_CAPACITY {
+            state.push_log(CommandLogEntry {
+                time: n as i64,
+                repo: String::new(),
+                command: format!("c{n}"),
+                ok: true,
+                message: String::new(),
+            });
+        }
+        let log = state.command_log.lock().unwrap();
+        assert_eq!(log.len(), COMMAND_LOG_CAPACITY);
+        assert_eq!(log.front().unwrap().command, "c1");
+    }
 }

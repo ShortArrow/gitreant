@@ -181,4 +181,17 @@ mod tests {
             vec!["--goto".to_string(), format!("{}:7", path.display())]
         );
     }
+
+    #[test]
+    fn saving_the_first_editor_creates_the_directory() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("config").join("gitreant");
+        let list = vec![Editor {
+            name: "Vim".to_string(),
+            program: "vim".to_string(),
+            args: Vec::new(),
+        }];
+        save_editors(&dir, &list).unwrap();
+        assert_eq!(editors(&dir), list);
+    }
 }

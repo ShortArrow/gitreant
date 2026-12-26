@@ -1419,3 +1419,16 @@ fn opens_nothing_through_a_junction() {
 
     assert!(!opens_in_working_tree(&repo, "up/secret.txt"));
 }
+
+#[test]
+fn commits_a_remote_already_has_are_not_unpushed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    commit(dir, "root", 1000);
+    git(dir, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    assert_eq!(read_status(dir).unpushed, 0);
+    commit(dir, "local", 1001);
+    assert_eq!(read_status(dir).unpushed, 1);
+}

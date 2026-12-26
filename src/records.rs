@@ -287,4 +287,14 @@ mod tests {
             Target::Many(vec![record(4000), record(4200)])
         );
     }
+
+    #[test]
+    fn a_leftover_temporary_file_does_not_stop_a_record() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("servers");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("4000.tmp"), "half").unwrap();
+        write(&dir, &record(4000)).unwrap();
+        assert_eq!(token(&dir, 4000).as_deref(), Some("secret-4000"));
+    }
 }

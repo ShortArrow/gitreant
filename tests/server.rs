@@ -2495,3 +2495,52 @@ async fn revealing_and_choosing_refuse_a_path_into_git_or_out_of_the_tree() {
     .await
     .unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_view_asked_for_a_page_holds_only_that_many_commits() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_repo_with_commit(tmp.path());
+    let status = Command::new("git")
+        .current_dir(tmp.path())
+        .args(["commit", "--allow-empty", "-q", "-m", "second"])
+        .env("GIT_AUTHOR_NAME", "T")
+        .env("GIT_AUTHOR_EMAIL", "t@e.com")
+        .env("GIT_COMMITTER_NAME", "T")
+        .env("GIT_COMMITTER_EMAIL", "t@e.com")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let (listener, addr) = bind(0).await.unwrap();
+    let port = addr.port();
+    let mut session = Session::new();
+    session.add(tmp.path()).unwrap();
+    tokio::spawn(async move {
+        serve(
+            listener,
+            AppState::new(session).with_secret(Secret::from_text(SECRET)),
+        )
+        .await
+        .unwrap();
+    });
+    tokio::task::spawn_blocking(move || {
+        for _ in 0..50 {
+            if ping(port) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let list = http_get(port, "/api/list");
+        let entries: serde_json::Value =
+            serde_json::from_str(list.lines().find(|l| l.starts_with('[')).unwrap()).unwrap();
+        let id = entries[0]["id"].clone();
+        let whole = serde_json::json!({ "repo": id }).to_string();
+        let full = http_post_json(port, "/api/view", &whole);
+        assert!(full.contains("\"root\""), "{full}");
+        let one = serde_json::json!({ "repo": id, "limit": 1 }).to_string();
+        let page = http_post_json(port, "/api/view", &one);
+        assert!(page.contains("\"second\""), "{page}");
+        assert!(!page.contains("\"root\""), "{page}");
+    })
+    .await
+    .unwrap();
+}
