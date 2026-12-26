@@ -54,8 +54,7 @@ fn http_post_json(port: u16, path: &str, body: &str) -> String {
     http_request_json(port, "POST", path, body)
 }
 
-/// The view of the first listed repository, via /api/list + /api/view —
-/// the progressive-loading replacement for the old full GET /api/repos.
+/// The view of the first listed repository, via /api/list + /api/view.
 fn http_first_view(port: u16) -> String {
     let list = http_get(port, "/api/list");
     let entries: serde_json::Value = serde_json::from_str(
@@ -1891,8 +1890,6 @@ async fn line_counts_arrive_after_the_view_answers() {
     assert!(log.contains("diff-tree --stdin"), "{log}");
 }
 
-/// Send `head` (request line and headers, no blank line) with an empty
-/// body and return the raw response.
 /// The status line of the answer to `head`, read without waiting for the
 /// answer to end, which an event stream's never does.
 fn http_first_line(port: u16, head: &str) -> String {
@@ -1907,6 +1904,8 @@ fn http_first_line(port: u16, head: &str) -> String {
     text.lines().next().unwrap_or_default().to_string()
 }
 
+/// Send `head` (request line and headers, no blank line) with an empty
+/// body and return the raw response.
 fn http_raw(port: u16, head: &str) -> String {
     let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
     write!(
