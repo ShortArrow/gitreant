@@ -15,7 +15,7 @@ export type WeekStart = "monday" | "sunday";
 export type Periods = (time: number) => { start: number; end: number };
 
 /** How wide, in pixels, a column of the Commit timeframe is. */
-export const COLUMN = 4;
+const COLUMN = 4;
 
 /** The net change over one period: where it opened and closed, and how
  * high and low it went in between. */

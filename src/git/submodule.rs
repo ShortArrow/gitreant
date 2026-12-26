@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 /// One submodule as declared in `.gitmodules`.
 #[derive(Debug, Clone, PartialEq, Eq)]

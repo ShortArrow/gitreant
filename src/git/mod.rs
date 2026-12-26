@@ -24,12 +24,12 @@ pub use branch::{
     checkout, checkout_command, checkout_detached, checkout_detached_command, create_branch,
     create_branch_command, merge, merge_command,
 };
+pub(crate) use command::hide_console;
 pub use detail::{
     merge_base, read_commit, read_commit_body, read_commit_diff, read_file_diff, read_range_diff,
     BranchPoint, CommitDetail, FileChange, FileDiff,
 };
 pub use diffstat::{count_command, count_lines, LineCount};
-pub(crate) use fetch::hide_console;
 pub use fetch::{fetch_command, fetch_remotes, tag_remotes, RemoteTagList};
 pub use file::read_file;
 pub use gpg::{git_gpg, GitGpg};

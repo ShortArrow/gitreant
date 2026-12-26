@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use super::diff_attributes::DiffAttributes;
+use super::repo::open;
 
 /// One changed file in a commit, with line counts against the first parent.
 #[derive(Debug, Clone, PartialEq)]
@@ -40,7 +41,7 @@ pub struct CommitDetail {
 
 /// Read commit `id` from the repository at `path`.
 pub fn read_commit(path: &Path, id: &str) -> Result<CommitDetail, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
     let commit = find_commit(&repo, id)?;
 
     let message = commit
@@ -76,7 +77,7 @@ pub fn read_commit(path: &Path, id: &str) -> Result<CommitDetail, String> {
 /// included, or empty when the message has nothing more; the detail pane
 /// splits a message the same way.
 pub fn read_commit_body(path: &Path, id: &str) -> Result<String, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
     let commit = find_commit(&repo, id)?;
     let message = commit
         .message_raw()
@@ -128,7 +129,7 @@ pub(super) fn line_count(data: &[u8]) -> usize {
 
 /// Diff one file of commit `id` against the first parent (or the empty tree).
 pub fn read_file_diff(path: &Path, id: &str, file: &str) -> Result<FileDiff, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
     let commit = find_commit(&repo, id)?;
     let tree = commit.tree().map_err(|e| format!("tree: {e}"))?;
     let parent_tree = first_parent_tree(&repo, &commit)?;
@@ -139,7 +140,7 @@ pub fn read_file_diff(path: &Path, id: &str, file: &str) -> Result<FileDiff, Str
 
 /// Diff every file of commit `id` against the first parent, in one pass.
 pub fn read_commit_diff(path: &Path, id: &str) -> Result<Vec<FileDiff>, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
     let commit = find_commit(&repo, id)?;
     let tree = commit.tree().map_err(|e| format!("tree: {e}"))?;
     let parent_tree = first_parent_tree(&repo, &commit)?;
@@ -158,7 +159,7 @@ pub struct BranchPoint {
 /// Where `target` parts from the branch or other revision `base`, as
 /// `git merge-base` finds it, so `base...target` diffs from there.
 pub fn merge_base(path: &Path, base: &str, target: &str) -> Result<BranchPoint, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
     let base_id = repo
         .rev_parse_single(base)
         .map_err(|e| format!("{base}: {e}"))?
@@ -183,7 +184,7 @@ pub fn merge_base(path: &Path, base: &str, target: &str) -> Result<BranchPoint, 
 /// Diff every file that differs between commits `base` and `target`, as
 /// changes from `base` to `target` (ADR 0035).
 pub fn read_range_diff(path: &Path, base: &str, target: &str) -> Result<Vec<FileDiff>, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
     let old = find_commit(&repo, base)?
         .tree()
         .map_err(|e| format!("tree: {e}"))?;

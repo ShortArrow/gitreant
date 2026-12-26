@@ -236,7 +236,7 @@ impl AppState {
             let changed = tokio::task::spawn_blocking(move || {
                 let mut changed = false;
                 for (id, path) in fresh {
-                    let map = fold_tag_remotes(&path);
+                    let map = fold_tag_remotes(crate::git::tag_remotes(&path));
                     changed |= !map.is_empty();
                     worker
                         .remote_tags
@@ -684,9 +684,11 @@ fn light_list(state: &AppState) -> Vec<RepoListEntry> {
 /// Fold every remote's tag listing into a tag→remote map, preferring
 /// `origin` when a tag is on several remotes. Best effort: a remote whose
 /// `ls-remote` failed contributes nothing.
-fn fold_tag_remotes(path: &std::path::Path) -> HashMap<String, String> {
+fn fold_tag_remotes(
+    listings: impl IntoIterator<Item = crate::git::RemoteTagList>,
+) -> HashMap<String, String> {
     let mut map = HashMap::new();
-    for listing in crate::git::tag_remotes(path) {
+    for listing in listings {
         if let Ok(tags) = listing.result {
             for tag in tags {
                 let entry = map.entry(tag).or_insert_with(|| listing.remote.clone());
@@ -1347,26 +1349,17 @@ async fn fetch_remotes(State(state): State<AppState>) -> Json<FetchResponse> {
                 // Refresh which remote (if any) each tag was pushed to, so the
                 // views can mark pushed tags apart from local-only ones and
                 // name the remote. origin wins when a tag is on several.
-                let mut tag_remotes: HashMap<String, String> = HashMap::new();
-                for listing in crate::git::tag_remotes(&path) {
+                let listings = crate::git::tag_remotes(&path);
+                for listing in &listings {
                     logger.push_log(CommandLogEntry {
                         time: epoch_now(),
                         repo: repo.clone(),
-                        command: listing.command,
+                        command: listing.command.clone(),
                         ok: listing.result.is_ok(),
                         message: listing.result.as_ref().err().cloned().unwrap_or_default(),
                     });
-                    if let Ok(tags) = listing.result {
-                        for tag in tags {
-                            let entry = tag_remotes
-                                .entry(tag)
-                                .or_insert_with(|| listing.remote.clone());
-                            if listing.remote == "origin" {
-                                *entry = "origin".to_string();
-                            }
-                        }
-                    }
                 }
+                let tag_remotes = fold_tag_remotes(listings);
                 logger
                     .remote_tags
                     .lock()
@@ -1397,27 +1390,25 @@ struct BranchOpResponse {
     message: String,
 }
 
-/// Run one branch operation via the git CLI, log it, and notify SSE listeners
-/// so every client re-reads the changed repository.
-async fn branch_op(
+/// Run one operation on a repository's refs via the git CLI, log it under
+/// the command line `command` names, and notify SSE listeners so every
+/// client re-reads the changed repository.
+async fn ref_op(
     state: AppState,
-    req: BranchOpRequest,
-    command: fn(&std::path::Path, &str) -> String,
-    run: fn(&std::path::Path, &str) -> Result<(), String>,
+    repo: String,
+    command: impl FnOnce(&Path) -> String + Send + 'static,
+    run: impl FnOnce(&Path) -> Result<(), String> + Send + 'static,
 ) -> Result<Json<BranchOpResponse>, (StatusCode, String)> {
-    let Some(path) = state.repo_path(&req.repo) else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            format!("unknown repository: {}", req.repo),
-        ));
+    let Some(path) = state.repo_path(&repo) else {
+        return Err((StatusCode::NOT_FOUND, format!("unknown repository: {repo}")));
     };
     let logger = state.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let result = run(&path, &req.reference);
+        let result = run(&path);
         logger.push_log(CommandLogEntry {
             time: epoch_now(),
-            repo: req.repo,
-            command: command(&path, &req.reference),
+            repo,
+            command: command(&path),
             ok: result.is_ok(),
             message: result.as_ref().err().cloned().unwrap_or_default(),
         });
@@ -1430,6 +1421,23 @@ async fn branch_op(
         ok: result.is_ok(),
         message: result.err().unwrap_or_default(),
     }))
+}
+
+/// Run one operation that takes a single reference.
+async fn branch_op(
+    state: AppState,
+    req: BranchOpRequest,
+    command: fn(&Path, &str) -> String,
+    run: fn(&Path, &str) -> Result<(), String>,
+) -> Result<Json<BranchOpResponse>, (StatusCode, String)> {
+    let reference = req.reference.clone();
+    ref_op(
+        state,
+        req.repo,
+        move |path| command(path, &reference),
+        move |path| run(path, &req.reference),
+    )
+    .await
 }
 
 /// Switch the checked-out branch of one repository.
@@ -1482,31 +1490,14 @@ async fn create_tag(
     State(state): State<AppState>,
     Json(req): Json<CreateTagRequest>,
 ) -> Result<Json<BranchOpResponse>, (StatusCode, String)> {
-    let Some(path) = state.repo_path(&req.repo) else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            format!("unknown repository: {}", req.repo),
-        ));
-    };
-    let logger = state.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let result = crate::git::create_tag(&path, &req.name, &req.commit);
-        logger.push_log(CommandLogEntry {
-            time: epoch_now(),
-            repo: req.repo,
-            command: crate::git::create_tag_command(&path, &req.name, &req.commit),
-            ok: result.is_ok(),
-            message: result.as_ref().err().cloned().unwrap_or_default(),
-        });
-        result
-    })
+    let (name, commit) = (req.name.clone(), req.commit.clone());
+    ref_op(
+        state,
+        req.repo,
+        move |path| crate::git::create_tag_command(path, &name, &commit),
+        move |path| crate::git::create_tag(path, &req.name, &req.commit),
+    )
     .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let _ = state.updates.send(ServerEvent::Update);
-    Ok(Json(BranchOpResponse {
-        ok: result.is_ok(),
-        message: result.err().unwrap_or_default(),
-    }))
 }
 
 /// Create a branch at a commit (no checkout) via the git CLI, log it, and
@@ -1515,31 +1506,14 @@ async fn create_branch(
     State(state): State<AppState>,
     Json(req): Json<CreateTagRequest>,
 ) -> Result<Json<BranchOpResponse>, (StatusCode, String)> {
-    let Some(path) = state.repo_path(&req.repo) else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            format!("unknown repository: {}", req.repo),
-        ));
-    };
-    let logger = state.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let result = crate::git::create_branch(&path, &req.name, &req.commit);
-        logger.push_log(CommandLogEntry {
-            time: epoch_now(),
-            repo: req.repo,
-            command: crate::git::create_branch_command(&path, &req.name, &req.commit),
-            ok: result.is_ok(),
-            message: result.as_ref().err().cloned().unwrap_or_default(),
-        });
-        result
-    })
+    let (name, commit) = (req.name.clone(), req.commit.clone());
+    ref_op(
+        state,
+        req.repo,
+        move |path| crate::git::create_branch_command(path, &name, &commit),
+        move |path| crate::git::create_branch(path, &req.name, &req.commit),
+    )
     .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let _ = state.updates.send(ServerEvent::Update);
-    Ok(Json(BranchOpResponse {
-        ok: result.is_ok(),
-        message: result.err().unwrap_or_default(),
-    }))
 }
 
 #[derive(Deserialize)]
@@ -1554,31 +1528,14 @@ async fn delete_tag(
     State(state): State<AppState>,
     Json(req): Json<DeleteTagRequest>,
 ) -> Result<Json<BranchOpResponse>, (StatusCode, String)> {
-    let Some(path) = state.repo_path(&req.repo) else {
-        return Err((
-            StatusCode::NOT_FOUND,
-            format!("unknown repository: {}", req.repo),
-        ));
-    };
-    let logger = state.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let result = crate::git::delete_tag(&path, &req.name);
-        logger.push_log(CommandLogEntry {
-            time: epoch_now(),
-            repo: req.repo,
-            command: crate::git::delete_tag_command(&path, &req.name),
-            ok: result.is_ok(),
-            message: result.as_ref().err().cloned().unwrap_or_default(),
-        });
-        result
-    })
+    let name = req.name.clone();
+    ref_op(
+        state,
+        req.repo,
+        move |path| crate::git::delete_tag_command(path, &name),
+        move |path| crate::git::delete_tag(path, &req.name),
+    )
     .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let _ = state.updates.send(ServerEvent::Update);
-    Ok(Json(BranchOpResponse {
-        ok: result.is_ok(),
-        message: result.err().unwrap_or_default(),
-    }))
 }
 
 #[derive(Deserialize)]

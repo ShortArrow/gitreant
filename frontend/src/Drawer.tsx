@@ -30,7 +30,7 @@ export type RepoSort = "added" | "name" | "path";
 
 const SORT_KEY = "gitreant-repo-sort";
 
-export function storedRepoSort(): RepoSort {
+function storedRepoSort(): RepoSort {
   try {
     const value = localStorage.getItem(SORT_KEY);
     return value === "name" || value === "path" ? value : "added";
