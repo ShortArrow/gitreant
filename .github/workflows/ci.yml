@@ -69,6 +69,36 @@ jobs:
           rustup default stable
       - run: cargo fmt --check
 
+  rust-version:
+    # Cargo holds each package to the toolchain in use, not to one another,
+    # so nothing else notices a dependency update that outgrows the line.
+    # The comparison names the dependency; the build with the declared
+    # toolchain also holds the dependencies that declare nothing and this
+    # package's own code.
+    name: Declared Rust version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux build deps
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Examples of the rust-version check
+        run: bash .github/scripts/test-rust-version.sh
+      - name: Check the locked dependencies
+        run: bash .github/scripts/check-rust-version.sh
+      - name: Build with the declared toolchain
+        run: |
+          declared="$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -r '.packages[0].rust_version')"
+          rustup toolchain install "$declared" --profile minimal
+          cargo "+$declared" check --locked --all-targets
+
   android:
     # Termux ships from a cross build (rfd/open are cfg'd out on Android);
     # keep it compiling on every push so a tag never discovers the breakage.
