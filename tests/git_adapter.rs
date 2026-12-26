@@ -116,6 +116,29 @@ fn the_branch_point_of_a_commit_and_a_branch() {
     assert!(merge_base(dir, "no-such-branch", &id("topic")).is_err());
 }
 
+/// Two histories that share no commit have no branch point, and the answer
+/// names both commits.
+#[test]
+fn histories_that_share_no_commit_have_no_branch_point() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    commit(dir, "root", 1000);
+    git(dir, &["switch", "-q", "--orphan", "apart"]);
+    commit(dir, "apart-root", 1005);
+    let main = git_stdout(dir, &["rev-parse", "main"]);
+    let apart = git_stdout(dir, &["rev-parse", "apart"]);
+
+    let refusal = merge_base(dir, "main", &apart).expect_err("no branch point");
+    assert_eq!(
+        refusal,
+        format!(
+            "no branch point of main and {apart}: Could not find a merge-base between commits {main} and {apart}"
+        )
+    );
+}
+
 #[test]
 fn remote_refs_carry_their_remote_name() {
     let tmp = tempfile::tempdir().unwrap();
