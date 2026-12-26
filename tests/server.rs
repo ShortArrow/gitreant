@@ -2443,3 +2443,56 @@ async fn the_server_tells_where_a_commit_parts_from_a_branch() {
     .await
     .unwrap();
 }
+
+/// A client without a page says how it came and nothing more: a reason in
+/// its request is the page's to give, and is dropped (ADR 0039).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_client_without_a_page_gives_no_reason() {
+    let shown = tempfile::tempdir().unwrap();
+    init_repo_with_commit(shown.path());
+    let handed = tempfile::tempdir().unwrap();
+    init_repo_with_commit(handed.path());
+    let (port, shown_id) = serving(shown.path()).await;
+    let path = handed.path().to_string_lossy().into_owned();
+
+    tokio::task::spawn_blocking(move || {
+        let body = serde_json::json!({ "path": path, "reason": "submodule" }).to_string();
+        let answer = http_post_json(port, "/api/repos", &body);
+        assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+
+        let list = json_of(&http_get(port, "/api/list"));
+        let entries = list.as_array().expect("a list");
+        let added = &entries
+            .iter()
+            .find(|entry| entry["id"] != shown_id.as_str())
+            .unwrap_or_else(|| panic!("the handed repository is missing: {list}"))["added"];
+        assert_eq!(added["via"], "cli", "{list}");
+        assert!(added.get("reason").is_none(), "{list}");
+    })
+    .await
+    .unwrap();
+}
+
+/// Revealing a file and choosing an application for it refuse a path into
+/// `.git` or out of the repository before anything is started (ADR 0070).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn revealing_and_choosing_refuse_a_path_into_git_or_out_of_the_tree() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_repo_with_commit(tmp.path());
+    let (port, id) = serving(tmp.path()).await;
+
+    tokio::task::spawn_blocking(move || {
+        for endpoint in ["/api/reveal", "/api/open-with-chooser"] {
+            for path in [".git/config", "../outside.txt"] {
+                let body = serde_json::json!({ "repo": id, "path": path }).to_string();
+                let answer = http_post_json(port, endpoint, &body);
+                assert!(
+                    answer.starts_with("HTTP/1.1 400"),
+                    "{endpoint} {path}: {answer}"
+                );
+            }
+        }
+    })
+    .await
+    .unwrap();
+}

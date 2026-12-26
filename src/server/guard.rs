@@ -262,11 +262,16 @@ mod tests {
             assert!(!post(Some(origin)), "{origin}");
         }
         // Reads are not state changes.
-        assert!(allowed(
-            &Method::GET,
-            Some("127.0.0.1:4000"),
-            Some("http://attacker.example"),
-            4000
-        ));
+        for read in [Method::GET, Method::HEAD] {
+            assert!(
+                allowed(
+                    &read,
+                    Some("127.0.0.1:4000"),
+                    Some("http://attacker.example"),
+                    4000
+                ),
+                "{read}"
+            );
+        }
     }
 }
