@@ -994,7 +994,7 @@ test.describe.serial("gitreant UI", () => {
 
     // repoA's two cross-lane (curved) edges — merge -> feature tip and
     // feature tip -> fork point — both belong to the feature branch, so they
-    // must carry its color. The fork edge used to flip to main's color.
+    // must carry its color, the fork edge too, not main's.
     const strokes = await page
       .locator('[data-testid="graph"] path')
       .evaluateAll((els) =>
@@ -1898,8 +1898,8 @@ test.describe.serial("gitreant UI", () => {
   test("a batch counted fills in the rows without reading the history again", async ({
     page,
   }) => {
-    // Each batch the server counts used to read the whole view again, from
-    // every open page (ADR 0083).
+    // A batch the server counts does not make a page read the whole view
+    // again (ADR 0083).
     const reads: string[] = [];
     page.on("request", (request) => {
       if (new URL(request.url()).pathname !== "/api/view") return;
@@ -2226,8 +2226,8 @@ test.describe.serial("gitreant UI", () => {
     const expand = page.getByTestId("drawer-expand");
     await expect(expand).toBeVisible();
 
-    // The expand button sits horizontally centered in the collapsed rail
-    // (a stray margin-left:auto used to push it against the right edge).
+    // The expand button sits horizontally centered in the collapsed rail,
+    // not against its right edge.
     const drawer = (await page.locator(".drawer-collapsed").boundingBox())!;
     const button = (await expand.boundingBox())!;
     const drawerCenter = drawer.x + drawer.width / 2;
@@ -2866,7 +2866,7 @@ test.describe.serial("gitreant UI", () => {
     await expect(link).toContainText("#7");
 
     // The mark sits vertically centered on the (local, single-segment)
-    // badge — it used to drift toward the top there.
+    // badge, not toward its top.
     const badge = (await page
       .locator(".badge-ref", { hasText: "feature" })
       .first()
