@@ -33,3 +33,10 @@ test("prefix matches rank before mid-string matches", () => {
     "open-b",
   ]);
 });
+
+test("spaces around the query are ignored", () => {
+  expect(filterCommands(commands, "  fetch ").map((c) => c.id)).toEqual([
+    "fetch",
+  ]);
+  expect(filterCommands(commands, "   ")).toEqual(commands);
+});

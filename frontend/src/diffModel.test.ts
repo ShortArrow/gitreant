@@ -294,4 +294,34 @@ describe("diffBlocks", () => {
     expect(shown.at(-1)!.right?.no).toBe(30);
     expect(shown.filter((r) => r.right)).toHaveLength(30);
   });
+
+  test("a hunk that leaves nothing on the new side sits after its start line", () => {
+    const deletion = parseUnified("@@ -5,2 +4,0 @@\n-x\n-y\n");
+    expect(gaps(diffBlocks(deletion, null, [], 10))).toEqual([
+      [0, 4],
+      [1, 6],
+    ]);
+  });
+});
+
+test("eolChange looks past the context lines around a conversion", () => {
+  expect(
+    eolChange(parseUnified("@@ -1,2 +1,2 @@\n keep\n-a\n+a\r\n")),
+  ).toEqual({
+    from: "LF",
+    to: "CRLF",
+  });
+});
+
+test("eolChange refuses conversions in both directions", () => {
+  expect(
+    eolChange(parseUnified("@@ -1,2 +1,2 @@\n-a\n-b\r\n+a\r\n+b\n")),
+  ).toBeNull();
+});
+
+test("a hunk header without a count covers one line", () => {
+  expect(parseUnified("@@ -3 +3 @@\n-a\n+b\n")[0]).toMatchObject({
+    old: { start: 3, count: 1 },
+    new: { start: 3, count: 1 },
+  });
 });

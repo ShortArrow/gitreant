@@ -55,3 +55,7 @@ test("both dictionaries cover the same keys", () => {
     Object.keys(MESSAGES.en).sort(),
   );
 });
+
+test("format leaves a placeholder it has no value for as written", () => {
+  expect(format("{n} of {total}", { n: 1 })).toBe("1 of {total}");
+});

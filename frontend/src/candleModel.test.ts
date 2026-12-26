@@ -201,3 +201,8 @@ test("a timeframe picks how the time axis is cut", () => {
     3,
   );
 });
+
+test("sixty days still fit as day candles", () => {
+  const start = at(2026, 1, 1);
+  expect(candlePeriod(start, start + 59 * DAY)).toBe("day");
+});

@@ -49,3 +49,8 @@ test("absoluteTime always spells the full timestamp for tooltips", () => {
     "2026-07-15 09:05:07",
   );
 });
+
+test("relative switches unit exactly at its size", () => {
+  const minuteAgo = new Date(NOW.getTime() - 60 * 1000);
+  expect(formatTime(minuteAgo, "relative", "en", NOW)).toBe("1 minute ago");
+});
