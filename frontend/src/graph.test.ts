@@ -338,6 +338,23 @@ test("stashView folds stash internals away and compacts the rows", () => {
   expect(stashView(repo, true)).toBe(repo);
 });
 
+test("stashView drops an edge that leaves a hidden helper", () => {
+  const repo = repoWith({
+    commits: [
+      { ...commit("S", 0, 0, 0), parents: ["C", "Idx"] },
+      { ...commit("Idx", 1, 1, 1), stash_internal: true, parents: ["C"] },
+      commit("C", 2, 0, 0),
+    ],
+    edges: [
+      { from: "S", to: "C", from_lane: 0, to_lane: 0, color: 0, fork: false },
+      { from: "Idx", to: "C", from_lane: 1, to_lane: 0, color: 1, fork: false },
+    ],
+  });
+  expect(stashView(repo, false).edges).toEqual([
+    { from: "S", to: "C", from_lane: 0, to_lane: 0, color: 0, fork: false },
+  ]);
+});
+
 test("submoduleRegions place each graph left of the main graph", () => {
   const sub = (id: string, lanes: number) => ({
     name: id,
