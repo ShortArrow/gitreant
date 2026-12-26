@@ -1487,3 +1487,19 @@ fn only_a_nul_byte_within_the_first_8000_bytes_makes_a_file_binary() {
     );
     assert_eq!(read_file(dir, &head, "early.txt").expect("early"), None);
 }
+
+#[test]
+fn a_file_deleted_in_the_working_tree_has_no_lines_on_its_new_side() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(dir.join("gone.txt"), "a\nb\n").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    std::fs::remove_file(dir.join("gone.txt")).unwrap();
+
+    let gone = read_uncommitted_diff(dir, "gone.txt").expect("gone diff");
+    assert_eq!(gone.status, "D");
+    assert_eq!(gone.lines, Some(0));
+}
