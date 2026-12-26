@@ -1442,3 +1442,31 @@ fn opens_nothing_through_a_junction() {
 
     assert!(!opens_in_working_tree(&repo, "up/secret.txt"));
 }
+
+#[test]
+fn a_grafted_commit_shows_the_parents_its_replacement_names() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    git(dir, &["config", "core.useReplaceRefs", "true"]);
+    commit(dir, "root", 1000);
+    std::fs::write(dir.join("m.txt"), "m\n").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "middle", 1001);
+    commit(dir, "tip", 1002);
+    let before = read_repo(dir).expect("read repo").commits;
+    let ids: Vec<String> = before.iter().map(|c| c.id.clone()).collect();
+    assert_eq!(before.len(), 3);
+    assert!(read_commit(dir, &ids[0]).expect("tip").files.is_empty());
+    git(dir, &["replace", "--graft", &ids[0], &ids[2]]);
+
+    let grafted = read_repo(dir).expect("read repo").commits;
+    let tip = grafted.iter().find(|c| c.id == ids[0]).expect("the tip");
+    assert_eq!(tip.parents, vec![ids[2].clone()]);
+    assert!(grafted.iter().all(|c| c.id != ids[1]), "{grafted:?}");
+    let detail = read_commit(dir, &ids[0]).expect("grafted tip");
+    assert_eq!(detail.parents, vec![ids[2].clone()]);
+    let changed: Vec<&str> = detail.files.iter().map(|f| f.path.as_str()).collect();
+    assert_eq!(changed, ["m.txt"]);
+}
