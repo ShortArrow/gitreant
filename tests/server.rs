@@ -2544,3 +2544,73 @@ async fn a_view_asked_for_a_page_holds_only_that_many_commits() {
     .await
     .unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fetch_names_origin_for_a_tag_on_several_remotes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let clone = tmp.path().join("clone");
+    std::fs::create_dir(&clone).unwrap();
+    init_repo_with_commit(&clone);
+    let run = |dir: &Path, args: &[&str]| {
+        let status = Command::new("git")
+            .current_dir(dir)
+            .args(args)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?} failed");
+    };
+    run(&clone, &["config", "push.gpgsign", "false"]);
+    run(&clone, &["tag", "v1"]);
+    run(&clone, &["tag", "v2"]);
+    for remote in ["backup", "origin"] {
+        let bare = tmp.path().join(remote).to_string_lossy().into_owned();
+        run(tmp.path(), &["init", "-q", "--bare", &bare]);
+        run(&clone, &["remote", "add", remote, &bare]);
+        run(&clone, &["push", "-q", remote, "refs/tags/v1"]);
+    }
+    run(&clone, &["push", "-q", "backup", "refs/tags/v2"]);
+    run(&clone, &["branch", "v2"]);
+
+    let mut session = Session::new();
+    let (id, _) = session.add(&clone).unwrap();
+    let (listener, addr) = bind(0).await.unwrap();
+    let port = addr.port();
+    tokio::spawn(async move {
+        serve(
+            listener,
+            AppState::new(session).with_secret(Secret::from_text(SECRET)),
+        )
+        .await
+        .unwrap();
+    });
+    let view = tokio::task::spawn_blocking(move || {
+        assert!(
+            (0..50).any(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                ping(port)
+            }),
+            "server did not come up"
+        );
+        let fetched = http_post_json(port, "/api/fetch", "{}");
+        assert!(fetched.contains("200 OK"), "{fetched}");
+        let body = serde_json::json!({ "repo": id }).to_string();
+        http_post_json(port, "/api/view", &body)
+    })
+    .await
+    .unwrap();
+    let body = view
+        .lines()
+        .find(|l| l.starts_with('{'))
+        .expect("view body");
+    let json: serde_json::Value = serde_json::from_str(body).unwrap();
+    let refs = json["refs"].as_array().unwrap();
+    let find = |name: &str, kind: &str| {
+        refs.iter()
+            .find(|r| r["name"] == name && r["kind"] == kind)
+            .cloned()
+            .unwrap_or_else(|| panic!("no {kind} {name}: {body}"))
+    };
+    assert_eq!(find("v1", "tag")["remote"], "origin");
+    assert_eq!(find("v2", "tag")["remote"], "backup");
+    assert!(find("v2", "branch").get("remote").is_none(), "{body}");
+}

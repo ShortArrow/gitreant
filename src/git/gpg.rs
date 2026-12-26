@@ -151,4 +151,15 @@ mod tests {
             exec
         ));
     }
+
+    #[test]
+    fn an_empty_path_entry_names_no_directory() {
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        let exe = if cfg!(windows) { "gpg.exe" } else { "gpg" };
+        let path = format!("{sep}/gnupg/bin{sep}");
+        assert_eq!(
+            find_on_path("gpg", &path, |p: &Path| p.ends_with(exe)),
+            Some(Path::new("/gnupg/bin").join(exe))
+        );
+    }
 }

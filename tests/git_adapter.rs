@@ -1432,3 +1432,19 @@ fn commits_a_remote_already_has_are_not_unpushed() {
     commit(dir, "local", 1001);
     assert_eq!(read_status(dir).unpushed, 1);
 }
+
+#[test]
+fn a_last_line_without_a_newline_is_counted() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(dir.join("a.txt"), "one\ntwo").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    let head = read_repo(dir).expect("read repo").commits[0].id.clone();
+    assert_eq!(
+        read_file_diff(dir, &head, "a.txt").expect("diff").lines,
+        Some(2)
+    );
+}
