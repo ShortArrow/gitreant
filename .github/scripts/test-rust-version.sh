@@ -57,6 +57,10 @@ expect "a package that declares no version fails" 1
 packages '"1.95"' 'a=null'
 expect "dependencies that declare nothing pass" 0
 
+printf '{"resolve":{"root":null},"packages":[{"id":"a","name":"a","rust_version":"1.95"}]}\n' \
+  >"$work/metadata.json"
+expect "a list without a root package fails rather than passing" 1
+
 if [ "$failures" -gt 0 ]; then
   echo "$failures example(s) failed"
   exit 1

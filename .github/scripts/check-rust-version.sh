@@ -3,7 +3,8 @@
 # locked dependency declares, or when it declares none. Cargo checks each
 # package against the toolchain in use, never against one another, so a
 # dependency update can raise what the build needs while the declared line
-# stays behind. A dependency that declares nothing is not counted.
+# stays behind. A dependency that declares nothing is not counted; building
+# with the declared toolchain, as CI does next, is what holds those.
 #
 # Usage: check-rust-version.sh [metadata.json]
 #   metadata.json  what `cargo metadata --format-version 1` printed; without
@@ -19,8 +20,12 @@ fi
 printf '%s\n' "$metadata" | jq -r '
   def parts: split(".") | map(tonumber) | . + [0, 0] | .[0:3];
   .resolve.root as $root
-  | (.packages[] | select(.id == $root) | .rust_version) as $declared
-  | if $declared == null then
+  | [.packages[] | select(.id == $root)] as $own
+  | ($own[0].rust_version) as $declared
+  | if ($own | length) != 1 then
+      "the dependencies have no root package to read rust-version from\n"
+      | halt_error(1)
+    elif $declared == null then
       "Cargo.toml declares no rust-version\n" | halt_error(1)
     else
       [ .packages[]
