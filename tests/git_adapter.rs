@@ -682,6 +682,28 @@ fn commit_detail_reports_signature_presence() {
 }
 
 #[test]
+fn an_smime_signature_reads_as_x509() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    commit(dir, "root", 1000);
+    let tree = git_stdout(dir, &["rev-parse", "HEAD^{tree}"]);
+    let raw = format!(
+        "tree {tree}\n\
+         author Tester <tester@example.com> 1000 +0000\n\
+         committer Tester <tester@example.com> 1000 +0000\n\
+         gpgsig -----BEGIN SIGNED MESSAGE-----\n fake\n -----END SIGNED MESSAGE-----\n\
+         \nsmime-signed commit\n"
+    );
+    let id = git_hash_commit(dir, &raw);
+
+    let signed = read_commit(dir, &id).expect("x509 detail");
+
+    assert_eq!(signed.signature.as_deref(), Some("x509"));
+}
+
+#[test]
 fn repo_commits_carry_their_signature_kind() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
@@ -1469,4 +1491,133 @@ fn a_grafted_commit_shows_the_parents_its_replacement_names() {
     assert_eq!(detail.parents, vec![ids[2].clone()]);
     let changed: Vec<&str> = detail.files.iter().map(|f| f.path.as_str()).collect();
     assert_eq!(changed, ["m.txt"]);
+}
+
+#[test]
+fn a_detached_linked_worktree_lists_no_branch() {
+    let tmp = tempfile::tempdir().unwrap();
+    let main = tmp.path().join("main");
+    std::fs::create_dir(&main).unwrap();
+    git(&main, &["init", "-q", "-b", "main"]);
+    git(&main, &["config", "commit.gpgsign", "false"]);
+    commit(&main, "root", 1000);
+    let linked = tmp.path().join("detached-wt");
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            linked.to_str().unwrap(),
+        ],
+    );
+
+    let from_main = read_worktrees(&main);
+
+    assert_eq!(from_main.len(), 1, "{from_main:?}");
+    assert_eq!(from_main[0].name, "detached-wt");
+    assert_eq!(from_main[0].branch, None);
+    assert!(!from_main[0].main);
+}
+
+#[test]
+fn a_bare_repository_lists_no_worktrees_even_with_a_linked_one() {
+    let tmp = tempfile::tempdir().unwrap();
+    let source = tmp.path().join("source");
+    std::fs::create_dir(&source).unwrap();
+    git(&source, &["init", "-q", "-b", "main"]);
+    git(&source, &["config", "commit.gpgsign", "false"]);
+    commit(&source, "root", 1000);
+    let bare = tmp.path().join("bare.git");
+    git(
+        tmp.path(),
+        &["clone", "-q", "--bare", "source", bare.to_str().unwrap()],
+    );
+    let linked = tmp.path().join("linked-wt");
+    git(
+        &bare,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            linked.to_str().unwrap(),
+        ],
+    );
+
+    let other = tmp.path().join("other-wt");
+    git(
+        &bare,
+        &["worktree", "add", "-q", "--detach", other.to_str().unwrap()],
+    );
+
+    let from_linked: Vec<String> = read_worktrees(&linked)
+        .into_iter()
+        .map(|w| w.name)
+        .collect();
+    assert_eq!(from_linked, vec!["other-wt"], "the fixture is readable");
+    assert!(read_worktrees(&bare).is_empty());
+}
+
+#[test]
+fn a_driver_with_no_binary_setting_leaves_it_to_the_content() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::write(dir.join(".gitattributes"), "*.x diff=unset-driver\n").unwrap();
+    std::fs::write(dir.join("text.x"), "one\n").unwrap();
+    std::fs::write(dir.join("zero.x"), b"one\0\n").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    std::fs::write(dir.join("text.x"), "one\ntwo\n").unwrap();
+    std::fs::write(dir.join("zero.x"), b"one\0\ntwo\n").unwrap();
+    git(dir, &["add", "."]);
+    commit(dir, "change both", 1001);
+    let head = read_repo(dir).expect("read repo").commits[0].id.clone();
+
+    assert!(!read_file_diff(dir, &head, "text.x").unwrap().binary);
+    assert!(read_file_diff(dir, &head, "zero.x").unwrap().binary);
+}
+
+#[test]
+fn info_attributes_decide_how_a_file_diffs() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    std::fs::create_dir_all(dir.join(".git/info")).unwrap();
+    std::fs::write(dir.join(".git/info/attributes"), "held.txt -diff\n").unwrap();
+    for name in ["held.txt", "plain.txt"] {
+        std::fs::write(dir.join(name), "one\n").unwrap();
+    }
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    for name in ["held.txt", "plain.txt"] {
+        std::fs::write(dir.join(name), "one\ntwo\n").unwrap();
+    }
+    git(dir, &["add", "."]);
+    commit(dir, "change both", 1001);
+    let head = read_repo(dir).expect("read repo").commits[0].id.clone();
+
+    assert!(read_file_diff(dir, &head, "held.txt").unwrap().binary);
+    assert!(!read_file_diff(dir, &head, "plain.txt").unwrap().binary);
+}
+
+#[test]
+fn a_branch_with_an_upstream_is_not_counted_as_local_only() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("work");
+    std::fs::create_dir(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    git(&dir, &["config", "commit.gpgsign", "false"]);
+    commit(&dir, "root", 1000);
+    let remote = tmp.path().join("remote.git");
+    git(tmp.path(), &["init", "-q", "--bare", "remote.git"]);
+    git(&dir, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&dir, &["push", "-q", "-u", "origin", "main"]);
+    git(&dir, &["branch", "feature"]);
+
+    assert_eq!(read_status(&dir).local_branches, 1, "only feature");
 }
