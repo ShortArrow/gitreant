@@ -1571,3 +1571,20 @@ fn info_attributes_decide_how_a_file_diffs() {
     assert!(read_file_diff(dir, &head, "held.txt").unwrap().binary);
     assert!(!read_file_diff(dir, &head, "plain.txt").unwrap().binary);
 }
+
+#[test]
+fn a_branch_with_an_upstream_is_not_counted_as_local_only() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path().join("work");
+    std::fs::create_dir(&dir).unwrap();
+    git(&dir, &["init", "-q", "-b", "main"]);
+    git(&dir, &["config", "commit.gpgsign", "false"]);
+    commit(&dir, "root", 1000);
+    let remote = tmp.path().join("remote.git");
+    git(tmp.path(), &["init", "-q", "--bare", "remote.git"]);
+    git(&dir, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&dir, &["push", "-q", "-u", "origin", "main"]);
+    git(&dir, &["branch", "feature"]);
+
+    assert_eq!(read_status(&dir).local_branches, 1, "only feature");
+}
