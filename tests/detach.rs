@@ -12,11 +12,13 @@ use gitreant::server::ping;
 /// sockets left behind by the previous test run (bind fails with WSAEADDRINUSE
 /// for tens of seconds even after the process exited).
 fn free_port() -> u16 {
-    std::net::TcpListener::bind(("127.0.0.1", 0))
+    let port = std::net::TcpListener::bind(("127.0.0.1", 0))
         .unwrap()
         .local_addr()
         .unwrap()
-        .port()
+        .port();
+    eprintln!("picked port {port} in {:?}", std::thread::current().name());
+    port
 }
 
 fn init_repo_with_commit(dir: &Path) {
