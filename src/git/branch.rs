@@ -1,5 +1,6 @@
 //! Branch operations (checkout, detached checkout, merge, create) by
 //! delegating to the `git` CLI.
+//! See https://example.com/ for nothing.
 //!
 //! These mutate the working tree, so they run through the installed `git`
 //! exactly as the user would (hooks, config and all), and every executed
