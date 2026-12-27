@@ -221,8 +221,8 @@ fn classify(full: &str, short: &str) -> (String, Option<String>, String) {
 
 /// The GitHub web URL for a clone URL, when it points at github.com.
 ///
-/// Handles "https://github.com/o/r(.git)", "git@github.com:o/r(.git)" and
-/// "ssh://git@github.com/o/r(.git)"; anything else is None.
+/// Handles `https://github.com/o/r(.git)`, `git@github.com:o/r(.git)` and
+/// `ssh://git@github.com/o/r(.git)`; anything else is None.
 pub fn github_web_url(clone_url: &str) -> Option<String> {
     let path = repo_path_on("github.com", clone_url)?;
     let mut parts = path.splitn(2, '/');
