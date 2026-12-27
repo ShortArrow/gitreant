@@ -1524,6 +1524,17 @@ fn a_bare_repository_lists_no_worktrees_even_with_a_linked_one() {
         ],
     );
 
+    let other = tmp.path().join("other-wt");
+    git(
+        &bare,
+        &["worktree", "add", "-q", "--detach", other.to_str().unwrap()],
+    );
+
+    let from_linked: Vec<String> = read_worktrees(&linked)
+        .into_iter()
+        .map(|w| w.name)
+        .collect();
+    assert_eq!(from_linked, vec!["other-wt"], "the fixture is readable");
     assert!(read_worktrees(&bare).is_empty());
 }
 
