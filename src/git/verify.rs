@@ -137,6 +137,15 @@ mod tests {
     }
 
     #[test]
+    fn a_status_line_needs_seven_hex_digits_and_one_status_letter() {
+        let seven = parse_statuses("abc1234 G\n");
+        assert_eq!(seven.get("abc1234"), Some(&('G', None)));
+        assert!(parse_statuses("abc123 G\n").is_empty());
+        assert!(parse_statuses("xyz12345 G\n").is_empty());
+        assert!(parse_statuses("1111aaaa GG 89AB\n").is_empty());
+    }
+
+    #[test]
     fn maps_statuses_to_verdicts() {
         assert_eq!(verification_state('G'), Some(true));
         assert_eq!(verification_state('U'), Some(true));

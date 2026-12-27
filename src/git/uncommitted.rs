@@ -427,6 +427,11 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_that_names_no_path_is_dropped() {
+        assert!(parse_status("?? \0").is_empty());
+    }
+
+    #[test]
     fn an_untracked_directory_entry_is_an_embedded_repository() {
         let entries = parse_status("?? nested/\0?? plain.txt\0");
         assert!(entries[0].is_directory());

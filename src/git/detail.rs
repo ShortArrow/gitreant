@@ -167,7 +167,12 @@ pub fn merge_base(path: &Path, base: &str, target: &str) -> Result<BranchPoint, 
     let target_id = find_commit(&repo, target)?.id;
     let point = repo
         .merge_base(base_id, target_id)
-        .map_err(|e| format!("no branch point of {base} and {target}: {e}"))?;
+        .map_err(|e| format!("no branch point of {base} and {target}: {e}"))?
+        .ok_or_else(|| {
+            format!(
+                "no branch point of {base} and {target}: Could not find a merge-base between commits {base_id} and {target_id}"
+            )
+        })?;
     let commit = find_commit(&repo, &point.to_string())?;
     let author = commit.author().map_err(|e| format!("author: {e}"))?;
     Ok(BranchPoint {
@@ -380,7 +385,7 @@ fn changed_files(
             if let Some(file) = file_change(&mut attributes, repo, change) {
                 files.push(file);
             }
-            Ok::<_, std::convert::Infallible>(std::ops::ControlFlow::Continue(()))
+            Ok(std::ops::ControlFlow::Continue(()))
         })
         .map_err(|e| format!("diff: {e}"))?;
     Ok(files)
@@ -457,4 +462,16 @@ fn differ_only_in_line_endings(old: &[u8], new: &[u8]) -> bool {
         out
     }
     old != new && without_cr_before_lf(old) == without_cr_before_lf(new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_carriage_return_inside_a_line_is_a_real_change() {
+        assert!(differ_only_in_line_endings(b"a\r\nb\n", b"a\nb\n"));
+        assert!(!differ_only_in_line_endings(b"a\rb\n", b"ab\n"));
+        assert!(!differ_only_in_line_endings(b"a\n", b"a\n"));
+    }
 }

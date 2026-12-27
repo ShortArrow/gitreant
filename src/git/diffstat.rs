@@ -118,6 +118,13 @@ mod tests {
     }
 
     #[test]
+    fn seven_hex_digits_open_a_commit_and_six_do_not() {
+        let seven = parse_counts("abcdef1\n1\t2\tf\n");
+        assert_eq!(seven.get("abcdef1"), Some(&(1, 2)));
+        assert!(parse_counts("abcdef\n3\t0\tg\n").is_empty());
+    }
+
+    #[test]
     fn the_command_names_what_it_runs() {
         let command = count_command(&PathBuf::from("/repos/demo"), 3);
         assert!(command.starts_with("git -C /repos/demo diff-tree --stdin"));

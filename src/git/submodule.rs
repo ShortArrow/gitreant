@@ -188,6 +188,19 @@ mod tests {
         assert!(parse_gitmodules("# just a comment\n", Path::new("/r")).is_empty());
     }
 
+    #[test]
+    fn a_path_before_any_section_is_named_by_its_path() {
+        let subs = parse_gitmodules("path = sub\n", Path::new("/r"));
+        assert_eq!(
+            subs,
+            vec![Submodule {
+                name: "sub".to_string(),
+                rel: "sub".to_string(),
+                path: Path::new("/r").join("sub"),
+            }]
+        );
+    }
+
     const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     const C: &str = "cccccccccccccccccccccccccccccccccccccccc";
@@ -222,5 +235,11 @@ mod tests {
         );
         assert_eq!(parse_gitlink_log(&log, "sub"), vec![]);
         assert_eq!(parse_gitlink_log("", "sub"), vec![]);
+    }
+
+    #[test]
+    fn a_change_before_any_commit_line_is_ignored() {
+        let log = format!(":000000 160000 {ZERO} {D} A\tsub\n{A}\n");
+        assert_eq!(parse_gitlink_log(&log, "sub"), vec![]);
     }
 }
