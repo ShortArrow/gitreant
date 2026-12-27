@@ -53,12 +53,12 @@ jobs:
       # without a frontend build.
       - run: cargo build --verbose
       - run: cargo test --verbose
-      - name: The launcher test, 300 times
+      - name: The detach tests together, 300 times
         if: matrix.os == 'ubuntu-latest'
         run: |
           failed=0
           for i in $(seq 300); do
-            cargo test --test detach running_it_again_reopens_the_page_through_a_launcher > out.txt 2>&1 || failed=$((failed+1))
+            cargo test --test detach > out.txt 2>&1 || { failed=$((failed+1)); grep -E 'FAILED|panicked' out.txt; }
           done
           echo "failed $failed of 300"
           test "$failed" -eq 0
