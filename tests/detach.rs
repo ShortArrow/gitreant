@@ -2,8 +2,10 @@
 //! through the real binary: the launcher process must exit while the server
 //! keeps answering, and `--shutdown` must stop that server.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::{Child, Command};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use gitreant::server::ping;
@@ -11,12 +13,37 @@ use gitreant::server::ping;
 /// A port that is free right now. A fixed port would collide with TIME_WAIT
 /// sockets left behind by the previous test run (bind fails with WSAEADDRINUSE
 /// for tens of seconds even after the process exited).
+/// The tests of this file run side by side, and the system may hand a
+/// released port out again before the first server has bound it, so no
+/// port is given to two of them.
 fn free_port() -> u16 {
-    std::net::TcpListener::bind(("127.0.0.1", 0))
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
+    static GIVEN: Mutex<BTreeSet<u16>> = Mutex::new(BTreeSet::new());
+    not_yet_given(&GIVEN, || {
+        std::net::TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port()
+    })
+}
+
+/// The first port `pick` returns that `given` does not hold yet, now held.
+fn not_yet_given(given: &Mutex<BTreeSet<u16>>, mut pick: impl FnMut() -> u16) -> u16 {
+    loop {
+        let port = pick();
+        if given.lock().unwrap().insert(port) {
+            return port;
+        }
+    }
+}
+
+#[test]
+fn a_port_given_once_is_not_given_again() {
+    let given = Mutex::new(BTreeSet::new());
+    let mut picks = [4001, 4001, 4001, 4002].into_iter();
+    let mut pick = || picks.next().unwrap();
+    assert_eq!(not_yet_given(&given, &mut pick), 4001);
+    assert_eq!(not_yet_given(&given, &mut pick), 4002);
 }
 
 fn init_repo_with_commit(dir: &Path) {
