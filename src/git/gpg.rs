@@ -141,6 +141,14 @@ mod tests {
     }
 
     #[test]
+    fn a_path_spelled_with_backslashes_is_taken_as_it_is() {
+        assert_eq!(
+            find_on_path(r"C:\GnuPG\bin\gpg.exe", "/x", |_| false),
+            Some(PathBuf::from(r"C:\GnuPG\bin\gpg.exe"))
+        );
+    }
+
+    #[test]
     fn git_for_windows_carries_a_gpg_of_its_own() {
         let exec = Path::new("C:/Program Files/Git/mingw64/libexec/git-core");
         assert!(bundled_with_git(

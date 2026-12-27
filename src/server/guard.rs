@@ -178,6 +178,17 @@ mod tests {
     }
 
     #[test]
+    fn a_path_that_only_starts_like_the_api_needs_no_secret() {
+        assert!(carries_secret("/apidocs", None, SECRET));
+    }
+
+    #[test]
+    fn a_proof_with_spaces_around_it_still_proves() {
+        let padded = format!(" {}\n", prove("Jefe", "what do ya want for nothing?"));
+        assert!(proves("Jefe", "what do ya want for nothing?", &padded));
+    }
+
+    #[test]
     fn the_proof_is_hmac_sha256_of_the_challenge_under_the_secret() {
         // RFC 4231, test case 2.
         assert_eq!(

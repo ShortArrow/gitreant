@@ -462,3 +462,15 @@ fn differ_only_in_line_endings(old: &[u8], new: &[u8]) -> bool {
     }
     old != new && without_cr_before_lf(old) == without_cr_before_lf(new)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_carriage_return_inside_a_line_is_a_real_change() {
+        assert!(differ_only_in_line_endings(b"a\r\nb\n", b"a\nb\n"));
+        assert!(!differ_only_in_line_endings(b"a\rb\n", b"ab\n"));
+        assert!(!differ_only_in_line_endings(b"a\n", b"a\n"));
+    }
+}
