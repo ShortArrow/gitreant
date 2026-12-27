@@ -538,6 +538,15 @@ mod tests {
     }
 
     #[test]
+    fn truncate_without_a_changes_row_keeps_no_more_than_the_page() {
+        let view = build_view(Path::new("/tmp/demo"), &linear(Some("A")), 0);
+        let page = view.truncate(1);
+        let ids: Vec<&str> = page.commits.iter().map(|c| c.id.as_str()).collect();
+        assert_eq!(ids, vec!["A"]);
+        assert!(page.edges.is_empty());
+    }
+
+    #[test]
     fn merges_layout_with_metadata_in_order() {
         let data = RepoData {
             name: "demo".to_string(),
