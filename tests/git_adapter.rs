@@ -682,6 +682,28 @@ fn commit_detail_reports_signature_presence() {
 }
 
 #[test]
+fn an_smime_signature_reads_as_x509() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    commit(dir, "root", 1000);
+    let tree = git_stdout(dir, &["rev-parse", "HEAD^{tree}"]);
+    let raw = format!(
+        "tree {tree}\n\
+         author Tester <tester@example.com> 1000 +0000\n\
+         committer Tester <tester@example.com> 1000 +0000\n\
+         gpgsig -----BEGIN SIGNED MESSAGE-----\n fake\n -----END SIGNED MESSAGE-----\n\
+         \nsmime-signed commit\n"
+    );
+    let id = git_hash_commit(dir, &raw);
+
+    let signed = read_commit(dir, &id).expect("x509 detail");
+
+    assert_eq!(signed.signature.as_deref(), Some("x509"));
+}
+
+#[test]
 fn repo_commits_carry_their_signature_kind() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
