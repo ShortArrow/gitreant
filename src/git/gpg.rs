@@ -18,7 +18,8 @@ pub struct GitGpg {
 
 /// The gpg git runs, read from the user's and the system's git configuration
 /// and `PATH`, never from a repository's, since gitreant runs what this names
-/// itself (ADR 0078); `None` when it names nothing that exists.
+/// itself (ADR 0078); `None` when it is a bare name found nowhere on `PATH`.
+/// A configured path is returned without checking that it exists.
 pub fn git_gpg() -> Option<GitGpg> {
     let (setting, name) = match configured(git_config) {
         Some((key, value)) => (Some(key), value),
