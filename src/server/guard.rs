@@ -1,6 +1,7 @@
 //! Which requests the server answers (ADR 0038): only those addressed to a
 //! loopback name, and, when they change state, only from the server's own
-//! page or from a client that is not a page.
+//! page, from a client that is not a page, or as the POST to `/` that opens
+//! the page (ADR 0076).
 
 use axum::extract::Request;
 use axum::http::{header, Method, StatusCode};
