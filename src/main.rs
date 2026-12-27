@@ -563,7 +563,7 @@ fn start_background(cli: &Cli, port: u16, paths: &[PathBuf], open: bool) -> Exit
         .args(["--port", &port.to_string()])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
+        .stderr(std::process::Stdio::inherit());
     detach(&mut command);
 
     let mut child = match command.spawn() {
@@ -773,7 +773,7 @@ fn open_app_window(url: &str) -> bool {
         .args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
+        .stderr(std::process::Stdio::inherit());
     detach(&mut command);
     command.spawn().is_ok()
 }
