@@ -147,3 +147,32 @@ fn parse_response(raw: &str) -> Result<(u16, String), String> {
         .unwrap_or_default();
     Ok((status, body))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reply_is_read_as_its_status_and_its_body() {
+        assert_eq!(
+            parse_response("HTTP/1.1 404 Not Found\r\nX: y\r\n\r\nnope"),
+            Ok((404, "nope".to_string()))
+        );
+    }
+
+    #[test]
+    fn a_reply_with_no_blank_line_has_an_empty_body() {
+        assert_eq!(
+            parse_response("HTTP/1.1 200 OK\r\n"),
+            Ok((200, String::new()))
+        );
+    }
+
+    #[test]
+    fn a_reply_with_no_status_number_is_refused() {
+        assert_eq!(
+            parse_response("garbage"),
+            Err("malformed response status line".to_string())
+        );
+    }
+}
