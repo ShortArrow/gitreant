@@ -127,6 +127,14 @@ mod tests {
     }
 
     #[test]
+    fn home_wins_over_userprofile() {
+        assert_eq!(
+            dir_from(env(&[("USERPROFILE", "/u"), ("HOME", "/h")])),
+            Some(Path::new("/h").join(".config").join("gitreant"))
+        );
+    }
+
+    #[test]
     fn saving_the_editors_keeps_the_files_other_keys() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("gitreant");

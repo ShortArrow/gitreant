@@ -242,6 +242,16 @@ mod tests {
     }
 
     #[test]
+    fn a_file_that_is_not_named_json_is_no_server() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("servers");
+        write(&dir, &record(4000)).unwrap();
+        std::fs::copy(dir.join("4000.json"), dir.join("4300.tmp")).unwrap();
+
+        assert_eq!(running(&dir, |_| true), vec![record(4000)]);
+    }
+
+    #[test]
     fn records_that_no_longer_answer_are_deleted() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("servers");

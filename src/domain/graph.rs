@@ -804,6 +804,20 @@ mod tests {
     }
 
     #[test]
+    fn a_tip_after_a_finished_root_takes_the_first_lane_again() {
+        let g = layout(&[ci("A", &[]), ci("B", &[])], None);
+        assert_eq!((g.nodes[0].lane, g.nodes[1].lane), (0, 0));
+        assert_eq!(g.lane_count, 1);
+    }
+
+    #[test]
+    fn a_head_that_is_not_shown_reserves_no_lane() {
+        let g = layout(&[ci("A", &[])], Some("Z"));
+        assert_eq!(g.nodes[0].lane, 0);
+        assert_eq!(g.lane_count, 1);
+    }
+
+    #[test]
     fn freed_lane_is_reused_to_stay_compact() {
         // A side branch that ends (root) frees its lane; a later independent tip
         // should reuse lane 1 rather than growing to lane 2.
