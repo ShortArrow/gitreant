@@ -4,8 +4,8 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::domain::{layout, CommitInput, GraphEdge};
-use crate::git::{CommitDetail, FileDiff, RepoData, UNCOMMITTED_ID};
+use crate::domain::{layout, CommitInput, GraphEdge, GraphNode};
+use crate::git::{CommitDetail, CommitMeta, FileDiff, RefInfo, RepoData, Worktree, UNCOMMITTED_ID};
 
 /// A commit positioned on the grid, with the metadata needed to render it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -303,28 +303,64 @@ pub fn build_view(id: &Path, data: &RepoData, uncommitted: usize) -> RepoView {
     let mut commits = Vec::with_capacity(graph.nodes.len());
     if changes_row {
         let node = nodes.next().expect("the changes row was laid out first");
-        commits.push(CommitView {
-            id: node.id.clone(),
-            row: node.row,
-            lane: node.lane,
-            color: node.color,
-            parents: node.parents.clone(),
-            summary: String::new(),
-            author: String::new(),
-            email: String::new(),
-            avatar: None,
-            time: 0,
-            signature: None,
-            verified: None,
-            signature_key: None,
-            verifying: false,
-            stat: None,
-            stash: false,
-            stash_internal: false,
-            uncommitted: Some(uncommitted),
-        });
+        commits.push(changes_row_view(node, uncommitted));
     }
-    commits.extend(nodes.zip(&data.commits).map(|(node, meta)| CommitView {
+    commits.extend(
+        nodes
+            .zip(&data.commits)
+            .map(|(node, meta)| commit_view(node, meta)),
+    );
+
+    RepoView {
+        id: id.to_string_lossy().into_owned(),
+        name: data.name.clone(),
+        path: data.path.to_string_lossy().into_owned(),
+        head: data.head.clone(),
+        head_branch: data.head_branch.clone(),
+        github_url: data.github_url.clone(),
+        commit_url_base: data.commit_url_base.clone(),
+        default_branch: data.default_branch.clone(),
+        worktrees: data.worktrees.iter().map(worktree_view).collect(),
+        refs: data.refs.iter().map(ref_view).collect(),
+        total: data.commits.len(),
+        commits,
+        edges: graph.edges,
+        lane_count: graph.lane_count,
+        error: None,
+        git_missing: false,
+    }
+}
+
+/// The synthetic row for `uncommitted` changed paths: it has a place on the
+/// grid and nothing a commit carries.
+fn changes_row_view(node: &GraphNode, uncommitted: usize) -> CommitView {
+    CommitView {
+        id: node.id.clone(),
+        row: node.row,
+        lane: node.lane,
+        color: node.color,
+        parents: node.parents.clone(),
+        summary: String::new(),
+        author: String::new(),
+        email: String::new(),
+        avatar: None,
+        time: 0,
+        signature: None,
+        verified: None,
+        signature_key: None,
+        verifying: false,
+        stat: None,
+        stash: false,
+        stash_internal: false,
+        uncommitted: Some(uncommitted),
+    }
+}
+
+/// A commit where `node` places it. The avatar is the one known without
+/// the network; the gh fallback fills the rest later from the server's
+/// cache (see `read_one`).
+fn commit_view(node: &GraphNode, meta: &CommitMeta) -> CommitView {
+    CommitView {
         id: node.id.clone(),
         row: node.row,
         lane: node.lane,
@@ -332,8 +368,6 @@ pub fn build_view(id: &Path, data: &RepoData, uncommitted: usize) -> RepoView {
         parents: node.parents.clone(),
         summary: meta.summary.clone(),
         author: meta.author.clone(),
-        // Resolve the free (no-network) avatar now; the gh fallback fills
-        // the rest later from the server's cache (see `read_one`).
         avatar: crate::git::noreply_avatar_url(&meta.email),
         email: meta.email.clone(),
         time: meta.time,
@@ -345,48 +379,26 @@ pub fn build_view(id: &Path, data: &RepoData, uncommitted: usize) -> RepoView {
         stash: node.stash,
         stash_internal: node.stash_internal,
         uncommitted: None,
-    }));
+    }
+}
 
-    let refs = data
-        .refs
-        .iter()
-        .map(|r| RefView {
-            name: r.name.clone(),
-            target: r.target.clone(),
-            remote: r.remote.clone(),
-            kind: r.kind.clone(),
-        })
-        .collect();
+fn ref_view(r: &RefInfo) -> RefView {
+    RefView {
+        name: r.name.clone(),
+        target: r.target.clone(),
+        remote: r.remote.clone(),
+        kind: r.kind.clone(),
+    }
+}
 
-    let worktrees = data
-        .worktrees
-        .iter()
-        .map(|w| WorktreeView {
-            name: w.name.clone(),
-            // Canonical like the list's, so both name one path the same way.
-            path: super::canonical(&w.path).to_string_lossy().into_owned(),
-            branch: w.branch.clone(),
-            main: w.main,
-        })
-        .collect();
-
-    RepoView {
-        id: id.to_string_lossy().into_owned(),
-        name: data.name.clone(),
-        path: data.path.to_string_lossy().into_owned(),
-        head: data.head.clone(),
-        head_branch: data.head_branch.clone(),
-        github_url: data.github_url.clone(),
-        commit_url_base: data.commit_url_base.clone(),
-        default_branch: data.default_branch.clone(),
-        worktrees,
-        refs,
-        total: data.commits.len(),
-        commits,
-        edges: graph.edges,
-        lane_count: graph.lane_count,
-        error: None,
-        git_missing: false,
+/// The path is canonical like the list's, so both name one path the same
+/// way.
+fn worktree_view(w: &Worktree) -> WorktreeView {
+    WorktreeView {
+        name: w.name.clone(),
+        path: super::canonical(&w.path).to_string_lossy().into_owned(),
+        branch: w.branch.clone(),
+        main: w.main,
     }
 }
 
