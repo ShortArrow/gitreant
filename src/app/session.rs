@@ -85,8 +85,8 @@ pub struct Session {
     /// How each repository in `paths` came, kept from its first add.
     added: HashMap<PathBuf, Added>,
     /// Raw `%G?` status and `%GK` key id per commit id. Commits are
-    /// immutable, so a verdict never has to be re-checked (a keyring change
-    /// needs a server restart).
+    /// immutable, so a verdict is kept until
+    /// [`Session::clear_verify_cache`] forgets it, as after a keyring change.
     verify_cache: HashMap<String, SignatureCheck>,
     /// Bumped whenever the cache is cleared, so a check that started
     /// before cannot store verdicts from the old keyring.

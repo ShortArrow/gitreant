@@ -203,6 +203,24 @@ mod tests {
     }
 
     #[test]
+    fn render_says_so_when_no_server_runs() {
+        let out = render(&[], false, 4000);
+        assert!(
+            out.contains("[--] no gitreant server running on port 4000"),
+            "{out}"
+        );
+        assert!(!out.contains("[ok]"), "{out}");
+    }
+
+    #[test]
+    fn version_line_drops_the_space_around_the_first_line_with_text() {
+        assert_eq!(
+            version_line("  \n  gpg 2.4.5  \n"),
+            Some("gpg 2.4.5".to_string())
+        );
+    }
+
+    #[test]
     fn only_required_tools_decide_the_verdict() {
         assert!(all_required_present(&[
             report("git", true, Some("git version 2.45.1")),

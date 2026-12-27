@@ -124,4 +124,18 @@ mod tests {
         assert_eq!(noreply_avatar_url("a/../b@users.noreply.github.com"), None);
         assert_eq!(noreply_avatar_url("o.c@users.noreply.github.com"), None);
     }
+
+    #[test]
+    fn an_avatar_not_served_over_https_is_refused() {
+        assert_eq!(parse_avatar_output("http://example.com/a.png\n"), None);
+        assert_eq!(parse_avatar_output("httpsx://example.com/a.png\n"), None);
+    }
+
+    #[test]
+    fn an_empty_id_before_the_plus_names_no_account() {
+        assert_eq!(
+            noreply_avatar_url("+octocat@users.noreply.github.com"),
+            None
+        );
+    }
 }
