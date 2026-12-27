@@ -53,14 +53,14 @@ jobs:
       # without a frontend build.
       - run: cargo build --verbose
       - run: cargo test --verbose
-      - name: The detach tests together, 300 times
+      - name: The detach tests together, 700 times
         if: matrix.os == 'ubuntu-latest'
         run: |
           failed=0
-          for i in $(seq 300); do
-            cargo test --test detach > out.txt 2>&1 || { failed=$((failed+1)); grep -E 'FAILED|panicked' out.txt; }
+          for i in $(seq 700); do
+            cargo test --test detach > out.txt 2>&1 || { failed=$((failed+1)); cat out.txt; }
           done
-          echo "failed $failed of 300"
+          echo "failed $failed of 700"
           test "$failed" -eq 0
 
   rustfmt:
