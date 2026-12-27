@@ -563,7 +563,11 @@ fn start_background(cli: &Cli, port: u16, paths: &[PathBuf], open: bool) -> Exit
         .args(["--port", &port.to_string()])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::inherit());
+        .stderr(
+            std::fs::File::create(std::env::temp_dir().join(format!("gitreant-{port}.err")))
+                .map(std::process::Stdio::from)
+                .unwrap_or_else(|_| std::process::Stdio::null()),
+        );
     detach(&mut command);
 
     let mut child = match command.spawn() {
@@ -773,7 +777,7 @@ fn open_app_window(url: &str) -> bool {
         .args(args)
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::inherit());
+        .stderr(std::process::Stdio::null());
     detach(&mut command);
     command.spawn().is_ok()
 }

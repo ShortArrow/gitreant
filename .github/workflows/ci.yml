@@ -58,7 +58,7 @@ jobs:
         run: |
           failed=0
           for i in $(seq 700); do
-            cargo test --test detach -- --nocapture > out.txt 2>&1 || { failed=$((failed+1)); cat out.txt; }
+            cargo test --test detach -- --nocapture > out.txt 2>&1 || { failed=$((failed+1)); cat out.txt; tail -n +1 /tmp/gitreant-*.err || true; }; rm -f /tmp/gitreant-*.err
           done
           echo "failed $failed of 700"
           test "$failed" -eq 0
