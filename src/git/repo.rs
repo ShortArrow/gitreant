@@ -564,6 +564,19 @@ mod tests {
     }
 
     #[test]
+    fn the_newer_of_two_tips_comes_first_whatever_their_ids() {
+        let low = oid("1111111100000000000000000000000000000000");
+        let high = oid("eeeeeeee00000000000000000000000000000000");
+        let ids = |ordered: Vec<CommitMeta>| ordered.into_iter().map(|c| c.id).collect::<Vec<_>>();
+
+        let newer_is_low = topological_order(vec![raw(high, &[], 1000), raw(low, &[], 2000)]);
+        let newer_is_high = topological_order(vec![raw(low, &[], 1000), raw(high, &[], 2000)]);
+
+        assert_eq!(ids(newer_is_low), vec![low.to_string(), high.to_string()]);
+        assert_eq!(ids(newer_is_high), vec![high.to_string(), low.to_string()]);
+    }
+
+    #[test]
     fn stash_helper_commits_stay_below_the_stash_commit() {
         // `git stash` writes three commits that share one timestamp: the stash
         // commit itself and its index and untracked-files parents. The
