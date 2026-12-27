@@ -53,6 +53,16 @@ jobs:
       # without a frontend build.
       - run: cargo build --verbose
       - run: cargo test --verbose
+      # One runner builds the docs; comments on code compiled only for another
+      # OS are not read.
+      - name: Doc comments hold no bare URL and no broken link
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          RUSTDOCFLAGS: >-
+            -D rustdoc::bare_urls
+            -D rustdoc::broken_intra_doc_links
+            -D rustdoc::private_intra_doc_links
+        run: cargo doc --no-deps --document-private-items
 
   rustfmt:
     # Formatting is the same on every platform, so one runner checks it.
