@@ -120,6 +120,12 @@ mod tests {
     }
 
     #[test]
+    fn a_login_with_other_characters_has_no_avatar() {
+        assert_eq!(noreply_avatar_url("a/../b@users.noreply.github.com"), None);
+        assert_eq!(noreply_avatar_url("o.c@users.noreply.github.com"), None);
+    }
+
+    #[test]
     fn an_avatar_not_served_over_https_is_refused() {
         assert_eq!(parse_avatar_output("http://example.com/a.png\n"), None);
         assert_eq!(parse_avatar_output("httpsx://example.com/a.png\n"), None);
