@@ -1,0 +1,210 @@
+# One-place breaks and the test that must fail on each, read by
+# .github/scripts/check-breaks.sh; the record lines are described there.
+#
+# No break here removes a refusal whose removal would start a program, open
+# a window or listen beyond this machine: those three change what the
+# refusal answers, or name an address no interface has, and say so.
+
+break: the uncommitted row is queued for line counting
+file: src/app/session.rs
+find: view.commits.iter_mut().filter(|c| c.uncommitted.is_none())
+with: view.commits.iter_mut().filter(|_| true)
+run: --lib
+test: the_changes_row_is_never_left_to_count
+
+break: saving editors no longer creates the directory
+file: src/config.rs
+find: std::fs::create_dir_all(dir)?;
+with:
+run: --lib
+test: saving_the_first_editor_creates_the_directory
+
+break: a login may hold a dot or a slash
+file: src/git/avatar.rs
+find: b.is_ascii_alphanumeric() || b == b'-'
+with: b.is_ascii_alphanumeric() || b == b'-' || b == b'.' || b == b'/'
+run: --lib
+test: a_login_with_other_characters_has_no_avatar
+
+break: a commit id need not be hexadecimal
+file: src/git/branch.rs
+find: let hex = value.bytes().all(|b| b.is_ascii_hexdigit());
+with: let hex = true;
+run: --lib
+test: a_detached_checkout_refuses_an_option_as_long_as_a_commit_id
+
+break: an empty PATH entry is searched as a directory
+file: src/git/gpg.rs
+find: .filter(|dir| !dir.is_empty())
+with: .filter(|_| true)
+run: --lib
+test: an_empty_path_entry_names_no_directory
+
+break: a parent outside the read is kept
+file: src/git/repo.rs
+find: .filter(|p| present.contains(*p))
+with: .filter(|_| true)
+run: --lib
+test: a_parent_outside_the_read_is_dropped
+
+break: the file URL of a drive path loses its empty host
+file: src/launch.rs
+find: format!("file:///{encoded}")
+with: format!("file://{encoded}")
+run: --lib
+test: a_file_url_of_a_drive_path_has_an_empty_host
+
+break: January and February read as a month later
+file: src/main.rs
+find: let month = if mp < 10 { mp + 3 } else { mp - 9 };
+with: let month = if mp < 10 { mp + 3 } else { mp - 8 };
+run: --bin gitreant
+test: a_start_time_reads_as_a_utc_date
+
+break: a leftover temporary file is not cleared before a record is written
+file: src/records.rs
+find: let _ = std::fs::remove_file(&fresh);
+with:
+run: --lib
+test: a_leftover_temporary_file_does_not_stop_a_record
+
+break: the command log grows one past its cap
+file: src/server/api.rs
+find: if log.len() == COMMAND_LOG_CAPACITY {
+with: if log.len() > COMMAND_LOG_CAPACITY {
+run: --lib
+test: the_command_log_keeps_only_the_newest_entries
+
+break: a listing no longer prefers origin for a tag on several remotes
+file: src/server/api.rs
+find: if listing.remote == "origin" {
+with: if listing.remote == "nowhere" {
+nth: 1 of 2
+run: --lib
+test: a_tag_on_origin_and_another_remote_is_named_by_origin
+
+break: HEAD is no longer a read
+file: src/server/guard.rs
+find: if method == Method::GET || method == Method::HEAD {
+with: if method == Method::GET {
+run: --lib
+test: a_state_change_must_come_from_the_server_s_own_origin_if_any
+
+break: commits a remote has count as unpushed
+file: src/git/status.rs
+find: &["rev-list", "--count", "--branches", "--not", "--remotes"],
+with: &["rev-list", "--count", "--branches"],
+run: --test git_adapter
+test: commits_a_remote_already_has_are_not_unpushed
+
+break: a last line without a newline is not counted
+file: src/git/detail.rs
+find: breaks + usize::from(data.last().is_some_and(|&b| b != b'\n'))
+with: breaks
+run: --test git_adapter
+test: a_last_line_without_a_newline_is_counted
+
+break: an unconfigured diff driver makes a file text
+file: src/git/diff_attributes.rs
+find: .boolean(format!("diff.{}.binary", driver.as_bstr()).as_str()),
+with: .boolean(format!("diff.{}.binary", driver.as_bstr()).as_str()).or(Some(false)),
+run: --test git_adapter
+test: an_unconfigured_diff_driver_leaves_binary_to_the_content
+
+break: a NUL byte is looked for past the first 8000 bytes
+file: src/git/diff_attributes.rs
+find: data.iter().take(8000).any(|&b| b == 0)
+with: data.iter().take(9000).any(|&b| b == 0)
+run: --test git_adapter
+test: only_a_nul_byte_within_the_first_8000_bytes_makes_a_file_binary
+
+break: a file deleted in the working tree has no line count
+file: src/git/uncommitted.rs
+find: Some(0)
+with: None
+run: --test git_adapter
+test: a_file_deleted_in_the_working_tree_has_no_lines_on_its_new_side
+
+break: the file endpoint answers with the diff handler
+file: src/server/api.rs
+find: .route("/api/file", post(file_content))
+with: .route("/api/file", post(file_diff))
+run: --test server
+test: the_file_endpoint_reads_a_committed_file_or_nothing
+
+break: the status endpoint gives the branch count as unpushed
+file: src/server/api.rs
+find: unpushed: status.unpushed,
+with: unpushed: status.local_branches,
+run: --test server
+test: the_status_endpoint_counts_what_a_repository_has_not_pushed
+
+break: removing a repository removes nothing
+file: src/server/api.rs
+find: state.remove_repo(&req.path);
+with:
+run: --test server
+test: a_removed_repository_leaves_the_list_and_answers_no_more
+
+break: what git said when it refused a tag is dropped
+file: src/server/api.rs
+find: let result = crate::git::create_tag(&path, &req.name, &req.commit);
+with: let result = crate::git::create_tag(&path, &req.name, &req.commit).map_err(|_| String::new());
+run: --test server
+test: a_tag_that_exists_is_refused_with_what_git_said
+
+break: a client without a page keeps the reason it sends
+file: src/server/api.rs
+find: Added::now(Via::Cli, None)
+with: Added::now(Via::Cli, reason.filter(|r| ADD_REASONS.contains(r)))
+run: --test server
+test: a_client_without_a_page_gives_no_reason
+
+# The refusal stays, with another status: without it the file manager
+# would open.
+break: revealing answers a refused path with another status
+file: src/server/api.rs
+find: target_to_open(&root, req.path.as_deref()).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+with: target_to_open(&root, req.path.as_deref()).map_err(|e| (StatusCode::FORBIDDEN, e))?;
+run: --test server
+test: revealing_and_choosing_refuse_a_path_into_git_or_out_of_the_tree
+
+# The refusal stays, with another status: without it the chooser would
+# open.
+break: choosing an application answers a refused path with another status
+file: src/server/api.rs
+find: target_to_open(&root, Some(path)).map_err(|e| (StatusCode::BAD_REQUEST, e))
+with: target_to_open(&root, Some(path)).map_err(|e| (StatusCode::FORBIDDEN, e))
+run: --test server
+test: revealing_and_choosing_refuse_a_path_into_git_or_out_of_the_tree
+
+break: a view asked for a page holds every commit
+file: src/server/api.rs
+find: Some(limit) => view.truncate(limit),
+with: Some(_) => view,
+run: --test server
+test: a_view_asked_for_a_page_holds_only_that_many_commits
+
+break: a fetch no longer prefers origin for a tag on several remotes
+file: src/server/api.rs
+find: if listing.remote == "origin" {
+with: if listing.remote == "nowhere" {
+nth: 2 of 2
+run: --test server
+test: fetch_names_origin_for_a_tag_on_several_remotes
+
+break: a tag's remote is put on a branch of the same name
+file: src/server/api.rs
+find: if r.kind == "tag" && r.remote.is_none() {
+with: if r.remote.is_none() {
+run: --test server
+test: fetch_names_origin_for_a_tag_on_several_remotes
+
+# 192.0.2.1 is an address kept for documentation that no interface has, so
+# nothing listens: the bind fails, and the test with it.
+break: the server binds an address that is not this machine's loopback
+file: src/server/mod.rs
+find: let addr = SocketAddr::from(([127, 0, 0, 1], port));
+with: let addr = SocketAddr::from(([192, 0, 2, 1], port));
+run: --test server
+test: binds_only_the_loopback_interface

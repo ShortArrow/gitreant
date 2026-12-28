@@ -820,3 +820,15 @@ fn started_at(unix: i64) -> String {
         seconds % 3_600 / 60
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_start_time_reads_as_a_utc_date() {
+        assert_eq!(started_at(0), "1970-01-01 00:00 UTC");
+        assert_eq!(started_at(2_678_400), "1970-02-01 00:00 UTC");
+        assert_eq!(started_at(1_700_000_000), "2023-11-14 22:13 UTC");
+    }
+}
