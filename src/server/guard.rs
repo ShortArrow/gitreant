@@ -1,6 +1,7 @@
 //! Which requests the server answers (ADR 0038): only those addressed to a
 //! loopback name, and, when they change state, only from the server's own
-//! page or from a client that is not a page.
+//! page, from a client that is not a page, or as the POST to `/` that opens
+//! the page (ADR 0076).
 
 use axum::extract::Request;
 use axum::http::{header, Method, StatusCode};
@@ -177,6 +178,17 @@ mod tests {
     }
 
     #[test]
+    fn a_path_that_only_starts_like_the_api_needs_no_secret() {
+        assert!(carries_secret("/apidocs", None, SECRET));
+    }
+
+    #[test]
+    fn a_proof_with_spaces_around_it_still_proves() {
+        let padded = format!(" {}\n", prove("Jefe", "what do ya want for nothing?"));
+        assert!(proves("Jefe", "what do ya want for nothing?", &padded));
+    }
+
+    #[test]
     fn the_proof_is_hmac_sha256_of_the_challenge_under_the_secret() {
         // RFC 4231, test case 2.
         assert_eq!(
@@ -262,11 +274,16 @@ mod tests {
             assert!(!post(Some(origin)), "{origin}");
         }
         // Reads are not state changes.
-        assert!(allowed(
-            &Method::GET,
-            Some("127.0.0.1:4000"),
-            Some("http://attacker.example"),
-            4000
-        ));
+        for read in [Method::GET, Method::HEAD] {
+            assert!(
+                allowed(
+                    &read,
+                    Some("127.0.0.1:4000"),
+                    Some("http://attacker.example"),
+                    4000
+                ),
+                "{read}"
+            );
+        }
     }
 }
