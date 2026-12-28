@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 /// The gpg git runs for OpenPGP signatures, and what chose it.
 #[derive(Debug, Clone, PartialEq)]
@@ -159,5 +159,16 @@ mod tests {
             Path::new("C:/Program Files/GnuPG/bin/gpg.exe"),
             exec
         ));
+    }
+
+    #[test]
+    fn an_empty_path_entry_names_no_directory() {
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        let exe = if cfg!(windows) { "gpg.exe" } else { "gpg" };
+        let path = format!("{sep}/gnupg/bin{sep}");
+        assert_eq!(
+            find_on_path("gpg", &path, |p: &Path| p.ends_with(exe)),
+            Some(Path::new("/gnupg/bin").join(exe))
+        );
     }
 }

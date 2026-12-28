@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 /// Lines added and deleted.
 pub type LineCount = (u64, u64);

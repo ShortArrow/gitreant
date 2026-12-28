@@ -101,13 +101,18 @@ pub fn read_repo(path: &Path) -> Result<RepoData, String> {
     read_repo_with_progress(path, |_| {})
 }
 
+/// The repository `path` lies in.
+pub(super) fn open(path: &Path) -> Result<gix::Repository, String> {
+    gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))
+}
+
 /// Like [`read_repo`], reporting the running commit count after every
 /// commit read, so a slow walk can surface progress.
 pub fn read_repo_with_progress(
     path: &Path,
     on_commits: impl FnMut(usize),
 ) -> Result<RepoData, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
 
     let refs = collect_refs(&repo);
     let head = repo.head_id().ok().map(|id| id.detach().to_string());
@@ -663,5 +668,14 @@ mod tests {
         );
         assert!(pos(newer) < pos(untracked));
         assert!(pos(stash) < pos(untracked));
+    }
+
+    #[test]
+    fn a_parent_outside_the_read_is_dropped() {
+        let tip = oid("aaaaaaaa0000000000000000000000000000ffff");
+        let missing = oid("bbbbbbbb0000000000000000000000000000ffff");
+        let ordered = topological_order(vec![raw(tip, &[missing], 1000)]);
+        assert_eq!(ordered.len(), 1);
+        assert!(ordered[0].parents.is_empty(), "{:?}", ordered[0].parents);
     }
 }
