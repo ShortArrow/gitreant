@@ -147,8 +147,8 @@ test: a_removed_repository_leaves_the_list_and_answers_no_more
 
 break: what git said when it refused a tag is dropped
 file: src/server/api.rs
-find: let result = crate::git::create_tag(&path, &req.name, &req.commit);
-with: let result = crate::git::create_tag(&path, &req.name, &req.commit).map_err(|_| String::new());
+find: move |path| crate::git::create_tag(path, &req.name, &req.commit),
+with: move |path| crate::git::create_tag(path, &req.name, &req.commit).map_err(|_| String::new()),
 run: --test server
 test: a_tag_that_exists_is_refused_with_what_git_said
 
