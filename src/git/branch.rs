@@ -1,4 +1,5 @@
-//! Branch operations (checkout, merge) by delegating to the `git` CLI.
+//! Branch operations (checkout, detached checkout, merge, create) by
+//! delegating to the `git` CLI.
 //!
 //! These mutate the working tree, so they run through the installed `git`
 //! exactly as the user would (hooks, config and all), and every executed
@@ -149,5 +150,13 @@ mod tests {
             create_branch_command(&PathBuf::from("/repos/demo"), "topic", "abc123"),
             "git -C /repos/demo branch topic abc123"
         );
+    }
+
+    #[test]
+    fn a_detached_checkout_refuses_an_option_as_long_as_a_commit_id() {
+        assert!(commit_id(&"-".repeat(40)).is_err());
+        let option = format!("--orphan={}", "a".repeat(31));
+        assert_eq!(option.len(), 40);
+        assert!(commit_id(&option).is_err());
     }
 }

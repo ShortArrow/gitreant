@@ -8,8 +8,8 @@ import type {
 
 /** Grid geometry shared by the SVG graph and the commit list beside it. */
 export const ROW_HEIGHT = 32;
-export const LANE_WIDTH = 18;
-export const PADDING = 14;
+const LANE_WIDTH = 18;
+const PADDING = 14;
 export const NODE_RADIUS = 5;
 /** The dot inside a stash's ring. */
 export const STASH_DOT_RADIUS = 2;

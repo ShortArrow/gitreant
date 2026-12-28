@@ -471,4 +471,12 @@ mod tests {
             assert_eq!(args, vec!["--app=http://127.0.0.1:4000".to_string()]);
         }
     }
+
+    #[test]
+    fn a_file_url_of_a_drive_path_has_an_empty_host() {
+        assert_eq!(
+            file_url(Path::new(r"C:\Users\a b\open-4000.html")),
+            "file:///C:/Users/a%20b/open-4000.html"
+        );
+    }
 }
