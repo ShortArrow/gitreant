@@ -95,6 +95,16 @@ test.describe.serial("gitreant UI", () => {
     await page.goto(`/#token=${fixtures.secret}`);
   });
 
+  test("a handler still answering when its test ends", async ({ page }) => {
+    await page.route("**/api/view", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const response = await route.fetch();
+      await route.fulfill({ response });
+    });
+    await page.reload();
+    await page.waitForTimeout(500);
+  });
+
   test("the page keeps the secret its address hands over", async ({ page }) => {
     // Taken out of the address, so it stays out of history.
     await expect(page.locator('[data-repo-name="repoA"]')).toBeVisible();
