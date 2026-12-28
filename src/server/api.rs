@@ -1789,7 +1789,9 @@ mod tests {
             git(&clone, &["push", "-q", remote, "refs/tags/v1"]);
         }
         assert_eq!(
-            fold_tag_remotes(&clone).get("v1").map(String::as_str),
+            fold_tag_remotes(crate::git::tag_remotes(&clone))
+                .get("v1")
+                .map(String::as_str),
             Some("origin")
         );
     }
