@@ -914,4 +914,19 @@ mod tests {
             "expected a hex key id, got {key:?}"
         );
     }
+
+    #[test]
+    fn the_changes_row_is_never_left_to_count() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (path, _) = fake_signed_repo(tmp.path());
+        std::fs::write(tmp.path().join("new.txt"), "x\n").unwrap();
+        let session = Mutex::new(Session::new());
+        let (view, pending) = read_view_with(&session, &path, ExternalTools::NoGpg, |_| {});
+        assert_eq!(view.commits[0].id, crate::git::UNCOMMITTED_ID);
+        assert!(!pending.counts.is_empty());
+        assert!(pending
+            .counts
+            .iter()
+            .all(|(id, _)| id != crate::git::UNCOMMITTED_ID));
+    }
 }

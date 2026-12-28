@@ -297,6 +297,10 @@ jobs:
           persist-credentials: false
       - run: bash .github/scripts/test-release-scripts.sh
       - run: bash packaging/apt/test-build-deb.sh
+      # The break check rebuilds for every break, so only its examples run
+      # here; the check itself is run by hand.
+      - name: Examples of the break check
+        run: bash .github/scripts/test-breaks.sh
       - name: The released version has notes in CHANGELOG.md
         run: >
           bash .github/scripts/release-notes.sh

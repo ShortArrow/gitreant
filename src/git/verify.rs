@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 /// Whether a `git` on the PATH answers, which signature checks and line
 /// counts run (ADR 0084). Checked once per process.

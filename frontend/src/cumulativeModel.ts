@@ -217,7 +217,7 @@ export function nearest(
 
 /** How far apart, in pixels, two commits may be drawn and still count as
  * one place on the chart (ADR 0048). */
-export const UNDER_REACH = 3;
+const UNDER_REACH = 3;
 
 /** The times drawn within `reach` pixels of `x`: where the commits under a
  * cursor at `x` fall. */

@@ -3,8 +3,6 @@
 use std::path::Path;
 use std::process::Command;
 
-use super::fetch::hide_console;
-
 /// Whether git may take its optional locks, such as `index.lock` while
 /// `git status` refreshes the index.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,6 +13,18 @@ pub(super) enum Locks {
     /// lock one of them needs.
     Skip,
 }
+
+/// The detached server has no console, so on Windows every child process
+/// would otherwise pop up a visible console window.
+#[cfg(windows)]
+pub(crate) fn hide_console(command: &mut Command) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    command.creation_flags(CREATE_NO_WINDOW);
+}
+
+#[cfg(not(windows))]
+pub(crate) fn hide_console(_command: &mut Command) {}
 
 /// `git -C <path> <args>`, with its console hidden on Windows.
 fn command(path: &Path, args: &[&str], locks: Locks) -> Command {
