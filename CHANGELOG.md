@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A tag or a branch whose name starts with a dash, which a clone can
+  bring in, is deleted, merged and switched to as the ref it names. Git
+  used to read such a name as an option, so a tag called `-d-x` could
+  not be deleted. The commands and the command log now carry
+  `--end-of-options`, which needs git 2.24 or later.
 - Escape closes a commit's, a reference's or a tab's menu every time. It
   sometimes left the menu open when the page redrew on the same key, which
   a busy machine made more likely.
