@@ -10,9 +10,25 @@ use std::path::Path;
 use super::command::{git, Locks};
 
 /// Placed before a ref name a request or a repository supplies, so git
-/// reads the name as a name even when it starts with `-`: a clone can bring
-/// in a tag called `--ff-only`.
+/// reads a name that starts with `-` as a name and not as an option: a
+/// clone can bring in a tag called `--ff-only`. The one name it does not
+/// cover is a lone `-`, which `by_name` refuses.
 pub(super) const END_OF_OPTIONS: &str = "--end-of-options";
+
+/// `reference` when git will read it as the ref of that name. A lone `-`
+/// is refused: git reads it as the branch checked out before, even after
+/// `--end-of-options`, and `git switch` takes no fuller spelling of it.
+fn by_name(reference: &str) -> Result<&str, String> {
+    if reference == "-" {
+        Err(
+            "a ref named \"-\" cannot be used by name: git reads \"-\" as the branch \
+             checked out before"
+                .to_string(),
+        )
+    } else {
+        Ok(reference)
+    }
+}
 
 /// `git switch` arguments for `reference`; remote-tracking refs (with a "/")
 /// cannot be switched to directly, so they detach.
@@ -47,7 +63,7 @@ pub fn checkout_command(path: &Path, reference: &str) -> String {
 /// Switch the repository at `path` to `reference` (a local branch name or a
 /// remote-tracking ref like "origin/main", which detaches).
 pub fn checkout(path: &Path, reference: &str) -> Result<(), String> {
-    run(path, &checkout_args(reference))
+    run(path, &checkout_args(by_name(reference)?))
 }
 
 fn checkout_detached_args(commit: &str) -> Vec<&str> {
@@ -98,7 +114,7 @@ pub fn create_branch(path: &Path, name: &str, commit: &str) -> Result<(), String
 
 /// Merge `reference` into the currently checked-out branch of `path`.
 pub fn merge(path: &Path, reference: &str) -> Result<(), String> {
-    run(path, &merge_args(reference))
+    run(path, &merge_args(by_name(reference)?))
 }
 
 #[cfg(test)]

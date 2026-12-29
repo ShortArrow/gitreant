@@ -1495,6 +1495,35 @@ fn a_ref_named_like_an_option_is_taken_as_a_name() {
     );
 }
 
+/// git reads a lone `-` as the branch checked out before, whatever comes
+/// before it, so a tag or a branch a clone brings in under that name is
+/// refused by name and nothing moves.
+#[test]
+fn a_ref_named_only_a_dash_is_refused_and_nothing_moves() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    commit(dir, "one", 1_700_000_000);
+    let one = git_stdout(dir, &["rev-parse", "HEAD"]);
+    git(dir, &["switch", "-q", "-c", "before"]);
+    commit(dir, "two", 1_700_000_010);
+    git(dir, &["switch", "-q", "main"]);
+    git(dir, &["update-ref", "refs/tags/-", "HEAD"]);
+    git(dir, &["update-ref", "refs/heads/-", "HEAD"]);
+
+    let refused = gitreant::git::merge(dir, "-").unwrap_err();
+    assert!(refused.contains("\"-\""), "{refused}");
+    assert_eq!(git_stdout(dir, &["rev-parse", "HEAD"]), one);
+
+    let refused = gitreant::git::checkout(dir, "-").unwrap_err();
+    assert!(refused.contains("\"-\""), "{refused}");
+    assert_eq!(
+        git_stdout(dir, &["symbolic-ref", "HEAD"]).trim(),
+        "refs/heads/main"
+    );
+}
+
 #[test]
 fn commits_a_remote_already_has_are_not_unpushed() {
     let tmp = tempfile::tempdir().unwrap();
