@@ -29,6 +29,7 @@ pub enum Target {
 }
 
 /// The per-user directory the records live in, from the environment.
+/// `None` when the environment names no place for it.
 pub fn dir() -> Option<PathBuf> {
     dir_from(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
 }

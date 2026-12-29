@@ -131,6 +131,13 @@ see the [README](../README.md); design decisions live in [adr/](adr/).
   differs, from the older (ancestor) commit to the newer, headed
   `base..target`, and the detail pane lists both commits and the files
   with their line counts. See [ADR 0035](adr/0035-graph-node-navigation.md).
+- **Comparing with the base.** A commit's context menu compares it with
+  its base branch, from where the commit parts from that branch, as a pull
+  request shows it. The base is that of the pull request of the nearest
+  local branch holding the commit, else the default branch, `main`,
+  `master` or the checked-out branch, whichever exists first. The item is
+  absent where no base exists or the base already holds the commit. See
+  [ADR 0085](adr/0085-compare-a-commit-with-its-base.md).
 - **Line-ending changes.** A file whose only change is its line endings
   (LF against CRLF) is labelled "Line endings only"; its diff marks the
   changed line ends and the header names the direction (`LF → CRLF` and so
@@ -172,7 +179,8 @@ each delegated to the git command. What it never does is listed in
 ## GitHub and signatures
 
 - **Pull requests.** With the `gh` CLI installed and authenticated, branch
-  badges link to their open pull request. A squash-merged branch that still
+  badges link to their open pull request, and the badge's context menu
+  opens it too. A squash-merged branch that still
   exists gets a dashed link to the commit its pull request landed as (a
   setting turns it off).
 - **Signatures.** Signed commits carry a badge: Verified or Unverified when
