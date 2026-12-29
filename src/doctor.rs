@@ -17,6 +17,9 @@ pub struct ToolReport {
     /// What to change for the tool to serve its purpose, when it answered
     /// but will not.
     pub advice: Option<String>,
+    /// Why the tool cannot serve its purpose though it answered: a git too
+    /// old for the commands gitreant gives it.
+    pub problem: Option<String>,
 }
 
 const TOOLS: [(&str, bool, &str); 3] = [
@@ -44,11 +47,15 @@ pub fn run_checks() -> Vec<ToolReport> {
                 || std::ffi::OsString::from(name),
                 |gpg| gpg.program.clone().into(),
             );
+            let version = probe(&program);
             ToolReport {
                 name,
                 required,
                 purpose,
-                version: probe(&program),
+                problem: version
+                    .as_deref()
+                    .and_then(|banner| problem_with(name, banner)),
+                version,
                 detail: gpg.as_ref().map(|gpg| {
                     let source = gpg
                         .setting
@@ -63,6 +70,14 @@ pub fn run_checks() -> Vec<ToolReport> {
             }
         })
         .collect()
+}
+
+/// What stops the tool `name` that answered `banner` from serving
+/// gitreant. Only git has such a floor: its ref commands need 2.24.
+fn problem_with(name: &str, banner: &str) -> Option<String> {
+    (name == "git")
+        .then(|| crate::git::git_version(banner).and_then(crate::git::too_old))
+        .flatten()
 }
 
 /// `Some(version banner)` when `<program> --version` runs and succeeds,
@@ -92,8 +107,9 @@ fn version_line(stdout: &str) -> Option<String> {
 pub fn render(reports: &[ToolReport], server_running: bool, port: u16) -> String {
     let mut lines: Vec<String> = reports
         .iter()
-        .map(|report| match (&report.version, report.required) {
-            (Some(version), _) => {
+        .map(|report| match (&report.version, &report.problem) {
+            (Some(version), Some(problem)) => format!("[!!] {version} - {problem}"),
+            (Some(version), None) => {
                 let mut line = format!("[ok] {version} - {}", report.purpose);
                 if let Some(detail) = &report.detail {
                     line.push_str(&format!("\n     {detail}"));
@@ -103,11 +119,11 @@ pub fn render(reports: &[ToolReport], server_running: bool, port: u16) -> String
                 }
                 line
             }
-            (None, true) => format!(
+            (None, _) if report.required => format!(
                 "[!!] {} not found - required for {}",
                 report.name, report.purpose
             ),
-            (None, false) => format!(
+            (None, _) => format!(
                 "[--] {} not found - optional, enables {}",
                 report.name, report.purpose
             ),
@@ -121,16 +137,17 @@ pub fn render(reports: &[ToolReport], server_running: bool, port: u16) -> String
     lines.push(if all_required_present(reports) {
         "No problems found.".to_string()
     } else {
-        "Problems found: install the tools marked [!!].".to_string()
+        "Problems found: install or update the tools marked [!!].".to_string()
     });
     lines.join("\n")
 }
 
-/// Whether every required tool answered — the doctor's exit status.
+/// Whether every required tool answered and can serve gitreant: the
+/// doctor's exit status.
 pub fn all_required_present(reports: &[ToolReport]) -> bool {
     reports
         .iter()
-        .all(|report| !report.required || report.version.is_some())
+        .all(|report| !report.required || report.version.is_some() && report.problem.is_none())
 }
 
 #[cfg(test)]
@@ -145,6 +162,14 @@ mod tests {
             version: version.map(str::to_string),
             detail: None,
             advice: None,
+            problem: None,
+        }
+    }
+
+    fn checked(name: &'static str, required: bool, banner: &str) -> ToolReport {
+        ToolReport {
+            problem: problem_with(name, banner),
+            ..report(name, required, Some(banner))
         }
     }
 
@@ -193,6 +218,29 @@ mod tests {
         let out = render(&reports, false, 4000);
         assert!(out.contains("[!!] git not found"), "{out}");
         assert!(!out.contains("No problems found."), "{out}");
+    }
+
+    #[test]
+    fn render_flags_a_git_too_old_for_the_ref_commands() {
+        let reports = [checked("git", true, "git version 2.23.0")];
+        let out = render(&reports, false, 4000);
+        assert!(out.contains("[!!] git version 2.23.0 - "), "{out}");
+        assert!(out.contains("need git 2.24 or later"), "{out}");
+        assert!(!out.contains("[ok] git"), "{out}");
+        assert!(!out.contains("No problems found."), "{out}");
+        assert!(!all_required_present(&reports));
+    }
+
+    #[test]
+    fn a_git_new_enough_or_another_tool_has_no_problem() {
+        assert!(checked("git", true, "git version 2.24.0").problem.is_none());
+        assert!(checked("git", true, "git version 2.50.1.windows.1")
+            .problem
+            .is_none());
+        assert!(checked("gpg", false, "gpg (GnuPG) 2.4.5").problem.is_none());
+        assert!(checked("gh", false, "gh version 2.23.0 (2023-02-08)")
+            .problem
+            .is_none());
     }
 
     #[test]
