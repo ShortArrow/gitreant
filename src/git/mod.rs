@@ -17,6 +17,7 @@ mod submodule;
 mod tag;
 mod uncommitted;
 mod verify;
+mod version;
 mod worktrees;
 
 pub use avatar::{avatar_search_command, gh_search_avatar, noreply_avatar_url};
@@ -52,4 +53,5 @@ pub use verify::{
     git_available, gpg_available, verification_state, verify_command, verify_signatures,
     SignatureCheck,
 };
+pub use version::{git_version, too_old};
 pub use worktrees::{read_worktrees, Worktree};

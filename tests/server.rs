@@ -991,9 +991,12 @@ async fn checkout_and_merge_endpoints_mutate_the_repository() {
     let log = tokio::task::spawn_blocking(move || http_get(port, "/api/log"))
         .await
         .unwrap();
-    assert!(log.contains("switch topic"), "checkout not logged: {log}");
     assert!(
-        log.contains("merge --no-edit main"),
+        log.contains("switch --end-of-options topic"),
+        "checkout not logged: {log}"
+    );
+    assert!(
+        log.contains("merge --no-edit --end-of-options main"),
         "merge not logged: {log}"
     );
 
@@ -1098,7 +1101,10 @@ async fn branch_create_endpoint_adds_a_branch_without_checkout() {
     let log = tokio::task::spawn_blocking(move || http_get(port, "/api/log"))
         .await
         .unwrap();
-    assert!(log.contains("branch topic"), "not logged: {log}");
+    assert!(
+        log.contains("branch --end-of-options topic"),
+        "not logged: {log}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1178,8 +1184,14 @@ async fn tag_endpoints_create_and_delete_tags() {
     let log = tokio::task::spawn_blocking(move || http_get(port, "/api/log"))
         .await
         .unwrap();
-    assert!(log.contains("tag v9.9"), "create not logged: {log}");
-    assert!(log.contains("tag -d v9.9"), "delete not logged: {log}");
+    assert!(
+        log.contains("tag --end-of-options v9.9"),
+        "create not logged: {log}"
+    );
+    assert!(
+        log.contains("tag -d --end-of-options v9.9"),
+        "delete not logged: {log}"
+    );
     let resp = tokio::task::spawn_blocking(move || {
         http_post_json(
             port,
@@ -1412,6 +1424,41 @@ async fn a_tag_that_exists_is_refused_with_what_git_said() {
         .find(|entry| entry["ok"] == false)
         .expect("the failed command in the log");
     assert_eq!(failed["message"], message.as_str());
+}
+
+/// A merge the server refuses before git runs answers as a failed
+/// operation does, with the reason, and the log holds the same reason.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn merging_a_ref_named_only_a_dash_answers_with_the_reason() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_repo_with_commit(tmp.path());
+    let head = git_in(tmp.path(), &["rev-parse", "HEAD"]);
+    git_in(tmp.path(), &["update-ref", "refs/tags/-", "HEAD"]);
+    let (port, id) = serving(tmp.path()).await;
+
+    let (answer, log) = tokio::task::spawn_blocking(move || {
+        let body = serde_json::json!({ "repo": id, "reference": "-" }).to_string();
+        (
+            http_post_json(port, "/api/merge", &body),
+            http_get(port, "/api/log"),
+        )
+    })
+    .await
+    .unwrap();
+
+    assert!(answer.contains("200 OK"), "{answer}");
+    assert_eq!(json_of(&answer)["ok"], false, "{answer}");
+    let message = json_of(&answer)["message"].as_str().unwrap().to_string();
+    assert!(message.contains("a ref named \"-\""), "{message}");
+    let entries = json_of(&log);
+    let failed = entries
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["ok"] == false)
+        .expect("the refused merge in the log");
+    assert_eq!(failed["message"], message.as_str());
+    assert_eq!(git_in(tmp.path(), &["rev-parse", "HEAD"]), head);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

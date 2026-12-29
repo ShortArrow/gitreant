@@ -87,9 +87,10 @@ gitreant [PATH...]
       --shutdown      稼働中の gitreant サーバを停止して終了
       --all           --shutdown と使い、稼働中のサーバをすべて停止
 
-gitreant doctor       環境を確かめる。git（必須）、gh と gpg（機能を有効にする
-                      任意のもの）、ポートでサーバが動いているか。必須のものが
-                      なければ 0 以外で終わる。gpg は、gpg.program で決めたか
+gitreant doctor       環境を確かめる。git 2.24 以降（必須）、gh と gpg（機能を
+                      有効にする任意のもの）、ポートでサーバが動いているか。
+                      必須のものがないか、git がそれより古ければ 0 以外で
+                      終わる。gpg は、gpg.program で決めたか
                       PATH で見つけた、git が使うものを示し、それが Git for
                       Windows 付属のものなら注意を出す
 gitreant open         動いているサーバのページを秘密付きで開き直す。リポジトリ

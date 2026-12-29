@@ -1465,6 +1465,65 @@ fn opens_nothing_through_a_junction() {
     assert!(!opens_in_working_tree(&repo, "up/secret.txt"));
 }
 
+/// A tag or a branch whose name reads as an option, which a clone can
+/// bring in, is still deleted, merged and switched to as the ref it names.
+#[test]
+fn a_ref_named_like_an_option_is_taken_as_a_name() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    commit(dir, "one", 1_700_000_000);
+    let one = git_stdout(dir, &["rev-parse", "HEAD"]);
+    commit(dir, "two", 1_700_000_010);
+    let two = git_stdout(dir, &["rev-parse", "HEAD"]);
+    git(dir, &["update-ref", "refs/tags/-d-x", "HEAD"]);
+    git(dir, &["update-ref", "refs/tags/--ff-only", "HEAD"]);
+    git(dir, &["update-ref", "refs/heads/--detach", "HEAD"]);
+    git(dir, &["reset", "-q", "--hard", one.trim()]);
+
+    gitreant::git::delete_tag(dir, "-d-x").unwrap();
+    assert_eq!(git_stdout(dir, &["tag", "-l"]).trim(), "--ff-only");
+
+    gitreant::git::merge(dir, "--ff-only").unwrap();
+    assert_eq!(git_stdout(dir, &["rev-parse", "HEAD"]), two);
+
+    gitreant::git::checkout(dir, "--detach").unwrap();
+    assert_eq!(
+        git_stdout(dir, &["symbolic-ref", "HEAD"]).trim(),
+        "refs/heads/--detach"
+    );
+}
+
+/// git reads a lone `-` as the branch checked out before, whatever comes
+/// before it, so a tag or a branch a clone brings in under that name is
+/// refused by name and nothing moves.
+#[test]
+fn a_ref_named_only_a_dash_is_refused_and_nothing_moves() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    commit(dir, "one", 1_700_000_000);
+    let one = git_stdout(dir, &["rev-parse", "HEAD"]);
+    git(dir, &["switch", "-q", "-c", "before"]);
+    commit(dir, "two", 1_700_000_010);
+    git(dir, &["switch", "-q", "main"]);
+    git(dir, &["update-ref", "refs/tags/-", "HEAD"]);
+    git(dir, &["update-ref", "refs/heads/-", "HEAD"]);
+
+    let refused = gitreant::git::merge(dir, "-").unwrap_err();
+    assert!(refused.contains("\"-\""), "{refused}");
+    assert_eq!(git_stdout(dir, &["rev-parse", "HEAD"]), one);
+
+    let refused = gitreant::git::checkout(dir, "-").unwrap_err();
+    assert!(refused.contains("\"-\""), "{refused}");
+    assert_eq!(
+        git_stdout(dir, &["symbolic-ref", "HEAD"]).trim(),
+        "refs/heads/main"
+    );
+}
+
 #[test]
 fn commits_a_remote_already_has_are_not_unpushed() {
     let tmp = tempfile::tempdir().unwrap();
