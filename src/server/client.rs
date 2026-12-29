@@ -59,7 +59,7 @@ pub fn post_repo(port: u16, token: Option<&str>, path: &str) -> Result<(), Strin
         REQUEST_TIMEOUT,
     )? {
         (200, _) => Ok(()),
-        (status, body) => Err(format!("server returned {status}: {body}")),
+        (status, body) => Err(refusal(status, &body)),
     }
 }
 
@@ -67,7 +67,7 @@ pub fn post_repo(port: u16, token: Option<&str>, path: &str) -> Result<(), Strin
 pub fn post_shutdown(port: u16, token: Option<&str>) -> Result<(), String> {
     match request(port, token, "POST", "/api/shutdown", None, REQUEST_TIMEOUT)? {
         (200, _) => Ok(()),
-        (status, body) => Err(format!("server returned {status}: {body}")),
+        (status, body) => Err(refusal(status, &body)),
     }
 }
 
@@ -76,7 +76,7 @@ pub fn post_shutdown(port: u16, token: Option<&str>) -> Result<(), String> {
 pub fn post_refresh(port: u16, token: Option<&str>) -> Result<(), String> {
     match request(port, token, "POST", "/api/refresh", None, REQUEST_TIMEOUT)? {
         (200, _) => Ok(()),
-        (status, body) => Err(format!("server returned {status}: {body}")),
+        (status, body) => Err(refusal(status, &body)),
     }
 }
 
@@ -94,8 +94,13 @@ pub fn get_repo_paths(port: u16, token: Option<&str>) -> Result<Vec<String>, Str
 pub fn get_repo_list(port: u16, token: Option<&str>) -> Result<Vec<serde_json::Value>, String> {
     match request(port, token, "GET", "/api/list", None, REQUEST_TIMEOUT)? {
         (200, body) => serde_json::from_str(&body).map_err(|e| format!("parse repo list: {e}")),
-        (status, body) => Err(format!("server returned {status}: {body}")),
+        (status, body) => Err(refusal(status, &body)),
     }
+}
+
+/// What a caller is told when the server answers anything but 200.
+fn refusal(status: u16, body: &str) -> String {
+    format!("server returned {status}: {body}")
 }
 
 fn request(
@@ -146,4 +151,33 @@ fn parse_response(raw: &str) -> Result<(u16, String), String> {
         .map(|(_, b)| b.to_string())
         .unwrap_or_default();
     Ok((status, body))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reply_is_read_as_its_status_and_its_body() {
+        assert_eq!(
+            parse_response("HTTP/1.1 404 Not Found\r\nX: y\r\n\r\nnope"),
+            Ok((404, "nope".to_string()))
+        );
+    }
+
+    #[test]
+    fn a_reply_with_no_blank_line_has_an_empty_body() {
+        assert_eq!(
+            parse_response("HTTP/1.1 200 OK\r\n"),
+            Ok((200, String::new()))
+        );
+    }
+
+    #[test]
+    fn a_reply_with_no_status_number_is_refused() {
+        assert_eq!(
+            parse_response("garbage"),
+            Err("malformed response status line".to_string())
+        );
+    }
 }

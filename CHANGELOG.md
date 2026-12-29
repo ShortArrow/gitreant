@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- git 2.24 or later is required. Switching, merging and creating or
+  deleting a tag or a branch now hand git `--end-of-options`, which the
+  command log shows too. Switching already needed git 2.23; the others
+  ran on any git. An older git is refused these with the reason, and
+  `gitreant doctor` marks it as a problem and exits non-zero.
 - The line-count chart and the calendar count the same commits: those a
   branch reaches, merges aside, each against its first parent. A list in
   the pane's header picks the branch, HEAD's by default, or every branch.
@@ -28,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A tag or a branch whose name starts with a dash, which a clone can
+  bring in, is deleted, merged and switched to as the ref it names. Git
+  used to read such a name as an option: a tag called `-d-x` could not be
+  deleted, and switching to a branch called `--orphan=x` made a new empty
+  branch. A ref named only `-` is refused when merged or switched to,
+  since git reads that as the branch checked out before; merging a tag of
+  that name used to merge that branch and report success.
+- The permalink copied from the diff's line menu names the file when its
+  path holds a `#`, a `?`, a space or a `%`. Each part of the path is
+  percent-encoded; such a path used to give an address
+  that opened another page or none. In the Markdown link a parenthesis in
+  the path no longer ends the address early.
 - Escape closes a commit's, a reference's or a tab's menu every time. It
   sometimes left the menu open when the page redrew on the same key, which
   a busy machine made more likely.

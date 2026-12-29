@@ -52,7 +52,7 @@ check "Version carries Debian revision 1" test "$(field Version)" = 0.3.0-1
 check "Architecture is the one asked for" test "$(field Architecture)" = amd64
 depends="$(field Depends)"
 floor="$(readelf -V -W "$work/gitreant" | sh "$here/glibc-floor.sh")"
-for dep in "libc6 (>= $floor)" libgcc-s1 libwayland-client0 git shortarrow-archive-keyring; do
+for dep in "libc6 (>= $floor)" libgcc-s1 libwayland-client0 "git (>= 1:2.24)" shortarrow-archive-keyring; do
   check "Depends names $dep" grep -qF "$dep" <<<"$depends"
 done
 check "Recommends xdg-utils, which opens the browser" \

@@ -13,7 +13,7 @@ export interface InfoItem {
 
 /** The dialog rows, from the SPA's own environment plus the server's
  * /api/about answer (placeholder while it loads or when it fails). */
-export function infoItems(t: Translate, about: AboutView | null): InfoItem[] {
+function infoItems(t: Translate, about: AboutView | null): InfoItem[] {
   return [
     {
       label: t("infoCliVersion"),
