@@ -206,3 +206,12 @@ find: let addr = SocketAddr::from(([127, 0, 0, 1], port));
 with: let addr = SocketAddr::from(([192, 0, 2, 1], port));
 run: --test server
 test: binds_only_the_loopback_interface
+
+# The server of this test listens on the loopback only, on a port of its
+# own, so the path left open is reachable from this machine alone.
+break: one more API path needs no secret
+file: src/server/guard.rs
+find: || path == "/api/ping" {
+with: || path == "/api/ping" || path == "/api/about" {
+run: --test server
+test: no_spelling_of_an_api_path_answers_without_the_secret
