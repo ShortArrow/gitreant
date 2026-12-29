@@ -90,6 +90,19 @@ $ cd frontend && pnpm test:storybook  # Playwright against the built Storybook
   checks that RepoCard's controls list the props docgen extracted, and
   renders every story, failing on a console error or a request to `/api`.
 
+A test that passes shows only that it agrees with the code as it is.
+`tests/breaks.txt` lists one-place breaks of the code, each with the test
+that must fail on it, and `.github/scripts/check-breaks.sh` applies them
+one at a time and reports every break no test caught:
+
+```console
+$ bash .github/scripts/check-breaks.sh           # every break
+$ bash .github/scripts/check-breaks.sh tests/breaks.txt origin  # those naming "origin"
+```
+
+It rebuilds for every break, so it is run by hand and not in CI. A new
+test that pins a line gets a record there.
+
 When each layer must be green — and what gitreant does and does not take
 responsibility for — is defined in [QUALITY.md](QUALITY.md).
 

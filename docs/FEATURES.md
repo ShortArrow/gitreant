@@ -190,6 +190,10 @@ each delegated to the git command. What it never does is listed in
   a key to gpg, re-verify from the settings dialog or with
   `gitreant refresh`.
 
+git 2.24 or later is required. On an older git, switching, merging and
+creating or deleting a tag or a branch are refused with that reason, and
+`gitreant doctor` marks git as a problem.
+
 `gh` and `gpg` are optional; without them the features that need them
 quietly disappear. `gitreant doctor` reports which are available, and
 for gpg names the one git runs to check signatures, warning when that is

@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 /// Lines added and deleted.
 pub type LineCount = (u64, u64);
@@ -115,6 +115,13 @@ mod tests {
         assert_eq!(counts.get("3333cccc"), Some(&(0, 4)));
         assert_eq!(counts.len(), 3);
         assert!(parse_counts("").is_empty());
+    }
+
+    #[test]
+    fn seven_hex_digits_open_a_commit_and_six_do_not() {
+        let seven = parse_counts("abcdef1\n1\t2\tf\n");
+        assert_eq!(seven.get("abcdef1"), Some(&(1, 2)));
+        assert!(parse_counts("abcdef\n3\t0\tg\n").is_empty());
     }
 
     #[test]

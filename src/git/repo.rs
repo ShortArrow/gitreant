@@ -101,13 +101,18 @@ pub fn read_repo(path: &Path) -> Result<RepoData, String> {
     read_repo_with_progress(path, |_| {})
 }
 
+/// The repository `path` lies in.
+pub(super) fn open(path: &Path) -> Result<gix::Repository, String> {
+    gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))
+}
+
 /// Like [`read_repo`], reporting the running commit count after every
 /// commit read, so a slow walk can surface progress.
 pub fn read_repo_with_progress(
     path: &Path,
     on_commits: impl FnMut(usize),
 ) -> Result<RepoData, String> {
-    let repo = gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))?;
+    let repo = open(path)?;
 
     let refs = collect_refs(&repo);
     let head = repo.head_id().ok().map(|id| id.detach().to_string());
@@ -221,8 +226,8 @@ fn classify(full: &str, short: &str) -> (String, Option<String>, String) {
 
 /// The GitHub web URL for a clone URL, when it points at github.com.
 ///
-/// Handles "https://github.com/o/r(.git)", "git@github.com:o/r(.git)" and
-/// "ssh://git@github.com/o/r(.git)"; anything else is None.
+/// Handles `https://github.com/o/r(.git)`, `git@github.com:o/r(.git)` and
+/// `ssh://git@github.com/o/r(.git)`; anything else is None.
 pub fn github_web_url(clone_url: &str) -> Option<String> {
     let path = repo_path_on("github.com", clone_url)?;
     let mut parts = path.splitn(2, '/');
@@ -355,63 +360,73 @@ fn topological_order(raw: Vec<RawCommit>) -> Vec<CommitMeta> {
     let index: HashMap<gix::ObjectId, usize> =
         raw.iter().enumerate().map(|(i, c)| (c.id, i)).collect();
 
-    // Number of not-yet-emitted children each commit is waiting on.
-    let mut pending_children = vec![0usize; raw.len()];
-    for commit in &raw {
-        for parent in &commit.parents {
-            if let Some(&pi) = index.get(parent) {
-                pending_children[pi] += 1;
-            }
-        }
-    }
+    let mut pending_children = children_per_commit(&raw, &index);
 
     // Ready = all children already emitted. Emit newest first via a max-heap on time.
     let mut ready: BinaryHeap<HeapItem> = BinaryHeap::new();
     for (i, commit) in raw.iter().enumerate() {
         if pending_children[i] == 0 {
-            ready.push(HeapItem {
-                time: commit.time,
-                id: commit.id,
-                index: i,
-            });
+            ready.push(heap_item(commit, i));
         }
     }
 
     let mut ordered = Vec::with_capacity(raw.len());
     while let Some(item) = ready.pop() {
         let commit = &raw[item.index];
-        let parents: Vec<String> = commit
-            .parents
-            .iter()
-            .filter(|p| present.contains(*p))
-            .map(|p| p.to_string())
-            .collect();
-        ordered.push(CommitMeta {
-            id: commit.id.to_string(),
-            summary: commit.summary.clone(),
-            author: commit.author.clone(),
-            email: commit.email.clone(),
-            time: commit.time,
-            parents,
-            signature: commit.signature.clone(),
-            verified: None,
-            signature_key: None,
-        });
+        ordered.push(commit_meta(commit, &present));
         for parent in &commit.parents {
             if let Some(&pi) = index.get(parent) {
                 pending_children[pi] -= 1;
                 if pending_children[pi] == 0 {
-                    ready.push(HeapItem {
-                        time: raw[pi].time,
-                        id: raw[pi].id,
-                        index: pi,
-                    });
+                    ready.push(heap_item(&raw[pi], pi));
                 }
             }
         }
     }
 
     ordered
+}
+
+/// How many children each commit has among `raw`: the number it waits on
+/// before it may be emitted.
+fn children_per_commit(raw: &[RawCommit], index: &HashMap<gix::ObjectId, usize>) -> Vec<usize> {
+    let mut children = vec![0usize; raw.len()];
+    for commit in raw {
+        for parent in &commit.parents {
+            if let Some(&pi) = index.get(parent) {
+                children[pi] += 1;
+            }
+        }
+    }
+    children
+}
+
+fn heap_item(commit: &RawCommit, index: usize) -> HeapItem {
+    HeapItem {
+        time: commit.time,
+        id: commit.id,
+        index,
+    }
+}
+
+/// `commit` as the view reads it, naming only the parents in `present`.
+fn commit_meta(commit: &RawCommit, present: &HashSet<gix::ObjectId>) -> CommitMeta {
+    CommitMeta {
+        id: commit.id.to_string(),
+        summary: commit.summary.clone(),
+        author: commit.author.clone(),
+        email: commit.email.clone(),
+        time: commit.time,
+        parents: commit
+            .parents
+            .iter()
+            .filter(|p| present.contains(*p))
+            .map(|p| p.to_string())
+            .collect(),
+        signature: commit.signature.clone(),
+        verified: None,
+        signature_key: None,
+    }
 }
 
 /// Heap ordering: newest time first, with a stable tie-break by id so results
@@ -564,6 +579,19 @@ mod tests {
     }
 
     #[test]
+    fn the_newer_of_two_tips_comes_first_whatever_their_ids() {
+        let low = oid("1111111100000000000000000000000000000000");
+        let high = oid("eeeeeeee00000000000000000000000000000000");
+        let ids = |ordered: Vec<CommitMeta>| ordered.into_iter().map(|c| c.id).collect::<Vec<_>>();
+
+        let newer_is_low = topological_order(vec![raw(high, &[], 1000), raw(low, &[], 2000)]);
+        let newer_is_high = topological_order(vec![raw(low, &[], 1000), raw(high, &[], 2000)]);
+
+        assert_eq!(ids(newer_is_low), vec![low.to_string(), high.to_string()]);
+        assert_eq!(ids(newer_is_high), vec![high.to_string(), low.to_string()]);
+    }
+
+    #[test]
     fn stash_helper_commits_stay_below_the_stash_commit() {
         // `git stash` writes three commits that share one timestamp: the stash
         // commit itself and its index and untracked-files parents. The
@@ -590,7 +618,7 @@ mod tests {
         let pos = |id: gix::ObjectId| {
             ordered
                 .iter()
-                .position(|c| c.id == id.to_string())
+                .position(|c| c.id == id)
                 .unwrap_or_else(|| panic!("{id} missing from order"))
         };
         assert!(
@@ -630,7 +658,7 @@ mod tests {
         let pos = |id: gix::ObjectId| {
             ordered
                 .iter()
-                .position(|c| c.id == id.to_string())
+                .position(|c| c.id == id)
                 .unwrap_or_else(|| panic!("{id} missing from order"))
         };
         assert!(pos(child) < pos(newer));
@@ -640,5 +668,14 @@ mod tests {
         );
         assert!(pos(newer) < pos(untracked));
         assert!(pos(stash) < pos(untracked));
+    }
+
+    #[test]
+    fn a_parent_outside_the_read_is_dropped() {
+        let tip = oid("aaaaaaaa0000000000000000000000000000ffff");
+        let missing = oid("bbbbbbbb0000000000000000000000000000ffff");
+        let ordered = topological_order(vec![raw(tip, &[missing], 1000)]);
+        assert_eq!(ordered.len(), 1);
+        assert!(ordered[0].parents.is_empty(), "{:?}", ordered[0].parents);
     }
 }

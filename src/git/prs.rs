@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 /// One open pull request, keyed by its head branch name.
 /// Deserializes gh's `headRefName`, serializes to the API as `branch`.
