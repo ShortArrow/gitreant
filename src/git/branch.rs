@@ -15,9 +15,9 @@ use super::command::{git, Locks};
 /// cover is a lone `-`, which `by_name` refuses.
 pub(super) const END_OF_OPTIONS: &str = "--end-of-options";
 
-/// `reference` when git will read it as the ref of that name. A lone `-`
-/// is refused: git reads it as the branch checked out before, even after
-/// `--end-of-options`, and `git switch` takes no fuller spelling of it.
+/// `reference`, unless it is a lone `-`. That name is refused: git reads
+/// it as the branch checked out before, even after `--end-of-options`, and
+/// `git switch` takes no fuller spelling of it.
 fn by_name(reference: &str) -> Result<&str, String> {
     if reference == "-" {
         Err(

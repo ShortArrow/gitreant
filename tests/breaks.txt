@@ -278,3 +278,10 @@ find: report.version.is_some() && report.problem.is_none())
 with: report.version.is_some())
 run: --lib
 test: render_flags_a_git_too_old_for_the_ref_commands
+
+break: a merge of a ref named only a dash reaches git from the page
+file: src/git/branch.rs
+find: run(path, &merge_args(by_name(reference)?))
+with: run(path, &merge_args(reference))
+run: --test server
+test: merging_a_ref_named_only_a_dash_answers_with_the_reason

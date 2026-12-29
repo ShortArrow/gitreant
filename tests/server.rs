@@ -1426,6 +1426,41 @@ async fn a_tag_that_exists_is_refused_with_what_git_said() {
     assert_eq!(failed["message"], message.as_str());
 }
 
+/// A merge the server refuses before git runs answers as a failed
+/// operation does, with the reason, and the log holds the same reason.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn merging_a_ref_named_only_a_dash_answers_with_the_reason() {
+    let tmp = tempfile::tempdir().unwrap();
+    init_repo_with_commit(tmp.path());
+    let head = git_in(tmp.path(), &["rev-parse", "HEAD"]);
+    git_in(tmp.path(), &["update-ref", "refs/tags/-", "HEAD"]);
+    let (port, id) = serving(tmp.path()).await;
+
+    let (answer, log) = tokio::task::spawn_blocking(move || {
+        let body = serde_json::json!({ "repo": id, "reference": "-" }).to_string();
+        (
+            http_post_json(port, "/api/merge", &body),
+            http_get(port, "/api/log"),
+        )
+    })
+    .await
+    .unwrap();
+
+    assert!(answer.contains("200 OK"), "{answer}");
+    assert_eq!(json_of(&answer)["ok"], false, "{answer}");
+    let message = json_of(&answer)["message"].as_str().unwrap().to_string();
+    assert!(message.contains("a ref named \"-\""), "{message}");
+    let entries = json_of(&log);
+    let failed = entries
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["ok"] == false)
+        .expect("the refused merge in the log");
+    assert_eq!(failed["message"], message.as_str());
+    assert_eq!(git_in(tmp.path(), &["rev-parse", "HEAD"]), head);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shutdown_completes_while_an_sse_connection_is_open() {
     let (listener, addr) = bind(0).await.unwrap();
