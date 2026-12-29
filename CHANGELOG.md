@@ -41,8 +41,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   since git reads that as the branch checked out before; merging a tag of
   that name used to merge that branch and report success.
 - The permalink copied from the diff's line menu names the file when its
-  path holds a `#`, a `?`, a space, a `%` or a letter outside ASCII. Each
-  part of the path is percent-encoded; such a path used to give an address
+  path holds a `#`, a `?`, a space or a `%`. Each part of the path is
+  percent-encoded; such a path used to give an address
   that opened another page or none. In the Markdown link a parenthesis in
   the path no longer ends the address early.
 - Escape closes a commit's, a reference's or a tab's menu every time. It
