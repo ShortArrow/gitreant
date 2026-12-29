@@ -51,8 +51,22 @@ pub(super) fn command_line(path: &Path, args: &[&str]) -> String {
 }
 
 /// Run an operation the user asked for; a failure returns git's stderr.
+/// A git too old for the command is refused before it runs, with the
+/// reason, in place of git's own complaint about an unknown option.
 pub(super) fn run(path: &Path, args: &[&str]) -> Result<(), String> {
-    git(path, args, Locks::Take).map(drop)
+    match refusal(args, super::version::installed()) {
+        Some(reason) => Err(reason),
+        None => git(path, args, Locks::Take).map(drop),
+    }
+}
+
+/// Why a git of `version` cannot run `args`: only the commands that carry
+/// `--end-of-options` ask for a newer git, and an unread version refuses
+/// nothing.
+fn refusal(args: &[&str], version: Option<(u32, u32)>) -> Option<String> {
+    args.contains(&END_OF_OPTIONS)
+        .then(|| version.and_then(super::version::too_old))
+        .flatten()
 }
 
 /// The command line `checkout` executes, for the command log.
@@ -121,6 +135,25 @@ pub fn merge(path: &Path, reference: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+
+    #[test]
+    fn an_old_git_is_refused_only_the_commands_it_cannot_read() {
+        let merge = merge_args("main");
+        let reason = refusal(&merge, Some((2, 23))).unwrap();
+        assert!(reason.contains("git 2.24 or later"), "{reason}");
+        assert_eq!(refusal(&merge, Some((2, 24))), None);
+        assert_eq!(refusal(&merge, None), None);
+        let detached = checkout_detached_args("abc123");
+        assert_eq!(refusal(&detached, Some((2, 23))), None);
+    }
+
+    #[test]
+    fn a_lone_dash_is_the_one_name_refused() {
+        assert!(by_name("-").unwrap_err().contains("\"-\""));
+        assert_eq!(by_name("--ff-only"), Ok("--ff-only"));
+        assert_eq!(by_name("-d-x"), Ok("-d-x"));
+        assert_eq!(by_name("main"), Ok("main"));
+    }
 
     #[test]
     fn checkout_switches_detaching_for_remote_refs() {
