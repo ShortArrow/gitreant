@@ -215,3 +215,24 @@ find: || path == "/api/ping" {
 with: || path == "/api/ping" || path == "/api/about" {
 run: --test server
 test: no_spelling_of_an_api_path_answers_without_the_secret
+
+break: a tag named like an option is deleted as an option
+file: src/git/tag.rs
+find: vec!["tag", "-d", END_OF_OPTIONS, name]
+with: vec!["tag", "-d", name]
+run: --test git_adapter
+test: a_ref_named_like_an_option_is_taken_as_a_name
+
+break: a ref named like an option is merged as an option
+file: src/git/branch.rs
+find: vec!["merge", "--no-edit", END_OF_OPTIONS, reference]
+with: vec!["merge", "--no-edit", reference]
+run: --test git_adapter
+test: a_ref_named_like_an_option_is_taken_as_a_name
+
+break: a branch named like an option is switched to as an option
+file: src/git/branch.rs
+find: vec!["switch", END_OF_OPTIONS, reference]
+with: vec!["switch", reference]
+run: --test git_adapter
+test: a_ref_named_like_an_option_is_taken_as_a_name
