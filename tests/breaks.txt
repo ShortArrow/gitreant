@@ -251,10 +251,10 @@ with: run(path, &checkout_args(reference))
 run: --test git_adapter
 test: a_ref_named_only_a_dash_is_refused_and_nothing_moves
 
-break: an old git is refused the commands it can read, and not the others
+break: an old git is refused every ref command, also those it can read
 file: src/git/branch.rs
 find: args.contains(&END_OF_OPTIONS)
-with: !args.contains(&END_OF_OPTIONS)
+with: true
 run: --lib
 test: an_old_git_is_refused_only_the_commands_it_cannot_read
 
