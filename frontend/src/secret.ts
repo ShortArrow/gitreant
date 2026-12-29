@@ -30,8 +30,8 @@ function secretPosted(): string | null {
 
 /** Take the secret posted to the page or handed over in its address, keep
  * it for this tab, and take it out of the address bar and the session's
- * history; else use the one this tab kept. A secret an earlier version kept
- * for every tab is dropped. */
+ * history; else use the one this tab kept. A secret found in the storage
+ * every tab shares is dropped. */
 export function initSecret() {
   try {
     localStorage.removeItem(SECRET_KEY);

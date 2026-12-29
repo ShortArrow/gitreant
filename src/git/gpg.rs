@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 /// The gpg git runs for OpenPGP signatures, and what chose it.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,7 +18,8 @@ pub struct GitGpg {
 
 /// The gpg git runs, read from the user's and the system's git configuration
 /// and `PATH`, never from a repository's, since gitreant runs what this names
-/// itself (ADR 0078); `None` when it names nothing that exists.
+/// itself (ADR 0078); `None` when it is a bare name found nowhere on `PATH`.
+/// A configured path is returned without checking that it exists.
 pub fn git_gpg() -> Option<GitGpg> {
     let (setting, name) = match configured(git_config) {
         Some((key, value)) => (Some(key), value),
@@ -43,8 +44,8 @@ fn configured(read: impl Fn(&str) -> Option<String>) -> Option<(&'static str, St
         .find_map(|key| read(key).map(|value| (key, value)))
 }
 
-/// `name` itself when it names a directory, else the first match on
-/// `path`, trying `.exe` too on Windows.
+/// `name` itself when it is a path, having a separator in it, else the
+/// first match on `path`, trying `.exe` too on Windows.
 fn find_on_path(name: &str, path: &str, exists: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     if name.contains(['/', '\\']) {
         return Some(PathBuf::from(name));
@@ -140,6 +141,14 @@ mod tests {
     }
 
     #[test]
+    fn a_path_spelled_with_backslashes_is_taken_as_it_is() {
+        assert_eq!(
+            find_on_path(r"C:\GnuPG\bin\gpg.exe", "/x", |_| false),
+            Some(PathBuf::from(r"C:\GnuPG\bin\gpg.exe"))
+        );
+    }
+
+    #[test]
     fn git_for_windows_carries_a_gpg_of_its_own() {
         let exec = Path::new("C:/Program Files/Git/mingw64/libexec/git-core");
         assert!(bundled_with_git(
@@ -150,5 +159,16 @@ mod tests {
             Path::new("C:/Program Files/GnuPG/bin/gpg.exe"),
             exec
         ));
+    }
+
+    #[test]
+    fn an_empty_path_entry_names_no_directory() {
+        let sep = if cfg!(windows) { ";" } else { ":" };
+        let exe = if cfg!(windows) { "gpg.exe" } else { "gpg" };
+        let path = format!("{sep}/gnupg/bin{sep}");
+        assert_eq!(
+            find_on_path("gpg", &path, |p: &Path| p.ends_with(exe)),
+            Some(Path::new("/gnupg/bin").join(exe))
+        );
     }
 }

@@ -85,8 +85,8 @@ pub struct Session {
     /// How each repository in `paths` came, kept from its first add.
     added: HashMap<PathBuf, Added>,
     /// Raw `%G?` status and `%GK` key id per commit id. Commits are
-    /// immutable, so a verdict never has to be re-checked (a keyring change
-    /// needs a server restart).
+    /// immutable, so a verdict is kept until
+    /// [`Session::clear_verify_cache`] forgets it, as after a keyring change.
     verify_cache: HashMap<String, SignatureCheck>,
     /// Bumped whenever the cache is cleared, so a check that started
     /// before cannot store verdicts from the old keyring.
@@ -913,5 +913,20 @@ mod tests {
             key.len() >= 8 && key.chars().all(|c| c.is_ascii_hexdigit()),
             "expected a hex key id, got {key:?}"
         );
+    }
+
+    #[test]
+    fn the_changes_row_is_never_left_to_count() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (path, _) = fake_signed_repo(tmp.path());
+        std::fs::write(tmp.path().join("new.txt"), "x\n").unwrap();
+        let session = Mutex::new(Session::new());
+        let (view, pending) = read_view_with(&session, &path, ExternalTools::NoGpg, |_| {});
+        assert_eq!(view.commits[0].id, crate::git::UNCOMMITTED_ID);
+        assert!(!pending.counts.is_empty());
+        assert!(pending
+            .counts
+            .iter()
+            .all(|(id, _)| id != crate::git::UNCOMMITTED_ID));
     }
 }

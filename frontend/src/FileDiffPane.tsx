@@ -16,6 +16,7 @@ import { useT } from "./settings";
 import { keyboardTaken } from "./keyboard";
 import { shortId } from "./graph";
 import {
+  blobPermalink,
   diffBlocks,
   eolChange,
   inlineCells,
@@ -488,7 +489,7 @@ function LineMenu({
   const fragment = permalinkFragment(selectedCells, side);
   const permalink =
     githubUrl && commitId && fragment
-      ? `${githubUrl}/blob/${commitId}/${path}${fragment}`
+      ? blobPermalink(githubUrl, commitId, path, fragment)
       : null;
   const copy = (text: string) => {
     navigator.clipboard.writeText(text).catch(() => {});
