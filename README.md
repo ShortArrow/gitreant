@@ -112,10 +112,11 @@ gitreant [PATH...]
       --shutdown      stop the running gitreant server and exit
       --all           with --shutdown, stop every running gitreant server
 
-gitreant doctor       check the environment: git (required), gh and gpg
-                      (optional feature enablers), and whether a server is
-                      already running on the port; exits non-zero when a
-                      required tool is missing. For gpg it names the one git
+gitreant doctor       check the environment: git 2.24 or later (required),
+                      gh and gpg (optional feature enablers), and whether a
+                      server is already running on the port; exits non-zero
+                      when a required tool is missing or git is older than
+                      that. For gpg it names the one git
                       runs, set by gpg.program or found on the PATH, and
                       warns when that is Git for Windows' own
 gitreant restart      restart the running server, keeping the repositories it
