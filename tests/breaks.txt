@@ -236,3 +236,45 @@ find: vec!["switch", END_OF_OPTIONS, reference]
 with: vec!["switch", reference]
 run: --test git_adapter
 test: a_ref_named_like_an_option_is_taken_as_a_name
+
+break: a ref named only a dash is merged as the branch checked out before
+file: src/git/branch.rs
+find: run(path, &merge_args(by_name(reference)?))
+with: run(path, &merge_args(reference))
+run: --test git_adapter
+test: a_ref_named_only_a_dash_is_refused_and_nothing_moves
+
+break: a branch named only a dash is switched to as the branch checked out before
+file: src/git/branch.rs
+find: run(path, &checkout_args(by_name(reference)?))
+with: run(path, &checkout_args(reference))
+run: --test git_adapter
+test: a_ref_named_only_a_dash_is_refused_and_nothing_moves
+
+break: an old git is refused the commands it can read, and not the others
+file: src/git/branch.rs
+find: args.contains(&END_OF_OPTIONS)
+with: !args.contains(&END_OF_OPTIONS)
+run: --lib
+test: an_old_git_is_refused_only_the_commands_it_cannot_read
+
+break: git 2.23 counts as new enough
+file: src/git/version.rs
+find: const OLDEST: (u32, u32) = (2, 24);
+with: const OLDEST: (u32, u32) = (2, 23);
+run: --lib
+test: only_a_git_older_than_2_24_is_too_old
+
+break: the doctor checks the version of another tool than git
+file: src/doctor.rs
+find: (name == "git")
+with: (name == "gpg")
+run: --lib
+test: render_flags_a_git_too_old_for_the_ref_commands
+
+break: the doctor's verdict ignores a git that is too old
+file: src/doctor.rs
+find: report.version.is_some() && report.problem.is_none())
+with: report.version.is_some())
+run: --lib
+test: render_flags_a_git_too_old_for_the_ref_commands

@@ -60,7 +60,7 @@ Version: ${version}-1
 Architecture: ${arch}
 Maintainer: ShortArrow <bamboogeneral@shortarrow.jp>
 Installed-Size: ${installed_size}
-Depends: libc6 (>= ${glibc}), libgcc-s1, libwayland-client0, git, shortarrow-archive-keyring
+Depends: libc6 (>= ${glibc}), libgcc-s1, libwayland-client0, git (>= 1:2.24), shortarrow-archive-keyring
 Recommends: xdg-utils
 Suggests: gh, gnupg
 Section: vcs
