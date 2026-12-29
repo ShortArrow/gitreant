@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::OnceLock;
 
-use super::fetch::hide_console;
+use super::command::hide_console;
 
 /// Whether a `git` on the PATH answers, which signature checks and line
 /// counts run (ADR 0084). Checked once per process.
@@ -134,6 +134,15 @@ mod tests {
         assert_eq!(map.get("2222bbbb"), Some(&('E', None)));
         assert_eq!(map.get("3333cccc"), Some(&('N', None)));
         assert_eq!(map.len(), 3);
+    }
+
+    #[test]
+    fn a_status_line_needs_seven_hex_digits_and_one_status_letter() {
+        let seven = parse_statuses("abc1234 G\n");
+        assert_eq!(seven.get("abc1234"), Some(&('G', None)));
+        assert!(parse_statuses("abc123 G\n").is_empty());
+        assert!(parse_statuses("xyz12345 G\n").is_empty());
+        assert!(parse_statuses("1111aaaa GG 89AB\n").is_empty());
     }
 
     #[test]
