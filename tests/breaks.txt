@@ -285,3 +285,10 @@ find: run(path, &merge_args(by_name(reference)?))
 with: run(path, &merge_args(reference))
 run: --test server
 test: merging_a_ref_named_only_a_dash_answers_with_the_reason
+
+break: a changed file's name reaches git diff as an option
+file: src/git/uncommitted.rs
+find: "--",
+with: "--no-color",
+run: --test git_adapter
+test: diffs_a_file_named_like_an_option
