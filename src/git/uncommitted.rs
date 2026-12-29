@@ -16,6 +16,7 @@ use std::path::Path;
 use super::command::{git, Locks};
 use super::detail::{line_count, unified, CommitDetail, FileChange, FileDiff};
 use super::diff_attributes::DiffAttributes;
+use super::repo::open;
 
 /// The id the changes row carries in place of a commit hash. Never a valid
 /// object id, so it cannot collide with a real commit; the API dispatches
@@ -226,10 +227,6 @@ fn diff_entry(
     })
 }
 
-fn open(path: &Path) -> Result<gix::Repository, String> {
-    gix::discover(path).map_err(|e| format!("open {path:?}: {e}"))
-}
-
 /// An untracked file's bytes, as git would see them: a symbolic link is
 /// its target text, not the file it points at. `None` when the file is
 /// larger than `limit` — the caller treats it as binary.
@@ -427,6 +424,11 @@ mod tests {
             ]
         );
         assert!(parse_status("").is_empty());
+    }
+
+    #[test]
+    fn an_entry_that_names_no_path_is_dropped() {
+        assert!(parse_status("?? \0").is_empty());
     }
 
     #[test]

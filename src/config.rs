@@ -127,6 +127,14 @@ mod tests {
     }
 
     #[test]
+    fn home_wins_over_userprofile() {
+        assert_eq!(
+            dir_from(env(&[("USERPROFILE", "/u"), ("HOME", "/h")])),
+            Some(Path::new("/h").join(".config").join("gitreant"))
+        );
+    }
+
+    #[test]
     fn saving_the_editors_keeps_the_files_other_keys() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("gitreant");
@@ -180,5 +188,18 @@ mod tests {
             arguments(&editor, path, 7),
             vec!["--goto".to_string(), format!("{}:7", path.display())]
         );
+    }
+
+    #[test]
+    fn saving_the_first_editor_creates_the_directory() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("config").join("gitreant");
+        let list = vec![Editor {
+            name: "Vim".to_string(),
+            program: "vim".to_string(),
+            args: Vec::new(),
+        }];
+        save_editors(&dir, &list).unwrap();
+        assert_eq!(editors(&dir), list);
     }
 }
