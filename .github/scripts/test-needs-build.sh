@@ -42,6 +42,22 @@ expect "a file whose name only ends like Markdown needs the builds" true 'src/no
 '
 expect "a change that names no path needs the builds" true ''
 
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+git -C "$work" init -q
+git -C "$work" config user.name test
+git -C "$work" config user.email test@example.invalid
+git -C "$work" config commit.gpgsign false
+mkdir "$work/src" "$work/docs"
+printf 'fn main() {}\n' >"$work/src/main.rs"
+git -C "$work" add -A
+git -C "$work" commit -q -m "a source file"
+git -C "$work" mv src/main.rs docs/main.md
+git -C "$work" commit -q -m "move it among the documents"
+expect "a source file moved among the documents needs the builds" true \
+  "$(git -C "$work" diff --no-renames --name-only HEAD~1 HEAD)
+"
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures example(s) failed"
   exit 1
