@@ -156,6 +156,28 @@ fn parse_response(raw: &str) -> Result<(u16, String), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::TcpListener;
+
+    /// The port of a listener on this machine that answers its first
+    /// request with status 200 and `body`.
+    fn answering(body: &'static str) -> u16 {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut heard = [0u8; 1024];
+            let _ = stream.read(&mut heard);
+            let reply = format!("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{body}");
+            let _ = stream.write_all(reply.as_bytes());
+        });
+        port
+    }
+
+    #[test]
+    fn only_a_reply_that_names_gitreant_is_a_running_server() {
+        assert!(ping(answering("gitreant\n")));
+        assert!(!ping(answering("<html>another program</html>")));
+    }
 
     #[test]
     fn a_reply_is_read_as_its_status_and_its_body() {
