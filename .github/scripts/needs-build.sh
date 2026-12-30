@@ -11,8 +11,8 @@
 #   README.md, CHANGELOG.md and .github/SECURITY.md;
 #   a Markdown file directly in docs/;
 #   an image directly in docs/images/.
-# No build, test or package reads those. The decision records in docs/adr/
-# are not among them: `cargo test` reads them (tests/docs.rs). Prints
+# No job of the workflow builds, tests or packages from those. The decision
+# records in docs/adr/ are not among them: `cargo test` reads them (tests/docs.rs). Prints
 # `true` otherwise, and for a change that names no path, so that an answer
 # that cannot be worked out runs the builds.
 set -euo pipefail
@@ -43,7 +43,7 @@ is_document() {
 }
 
 seen=0
-while IFS= read -r path; do
+while IFS= read -r path || [ -n "$path" ]; do
   [ -n "$path" ] || continue
   seen=1
   if ! is_document "$path"; then

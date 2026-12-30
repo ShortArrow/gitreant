@@ -111,13 +111,15 @@ responsibility for — is defined in [QUALITY.md](QUALITY.md).
 `.github/workflows/ci.yml` runs:
 
 - **scope**: answers whether the change needs the jobs that build and test
-  the program (`.github/scripts/needs-build.sh`). When every path a pull
-  request or a push to `main` touches is a document, **rust**, **rustfmt**,
-  the declared Rust version, Android, the Debian packages, **web** and
-  **e2e** are skipped. The documents are `README.md`, `CHANGELOG.md`,
-  `.github/SECURITY.md`, the Markdown files directly in `docs/` and the
-  images directly in `docs/images/`. The decision records in `docs/adr/`
-  are not documents here: `tests/docs.rs` reads them
+  the program (`.github/scripts/needs-build.sh`). When every file a pull
+  request or a push to `main` changes is a document, the jobs `rust`,
+  `rustfmt`, `rust-version`, `android`, `deb`, `web` and `e2e` are skipped.
+  The documents are `README.md`, `CHANGELOG.md`, `.github/SECURITY.md`,
+  Markdown files directly in `docs/`, and PNG, SVG, JPG, JPEG, GIF or WebP
+  files directly in `docs/images/`. The decision records in `docs/adr/` are
+  not documents here: `tests/docs.rs` reads them. When the changed files
+  cannot be listed, the jobs run. A push to `main` is compared with the
+  push before it, so its run is never cancelled by a later push
 - **rust**: `cargo build` + `cargo test` on Linux / macOS / Windows
 - **rustfmt**: `cargo fmt --check`; run `cargo fmt` before committing Rust
 - **web**: frontend `pnpm peers check`, `pnpm build` (includes type check),

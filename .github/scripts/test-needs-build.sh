@@ -44,6 +44,8 @@ frontend/src/App.tsx
 docs/QUALITY.md
 '
 expect "a change that names no path needs the builds" true ''
+expect "a last path without its line end is still read" true 'README.md
+src/main.rs'
 
 not_a_document src/main.rs "a source file"
 not_a_document docs/adr/README.md "cargo test reads the decision records"
