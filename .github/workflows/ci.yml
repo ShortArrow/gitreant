@@ -11,9 +11,11 @@ permissions:
 # Actions are pinned to commit SHAs (ADR 0030); the trailing comment names
 # the release each SHA was taken from.
 
-# Cancel superseded runs on the same ref.
+# Cancel superseded runs on the same pull request. A push to main is never
+# cancelled: the scope job compares each push with the one before it, so a
+# cancelled run would leave its change unbuilt behind a documents-only push.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:

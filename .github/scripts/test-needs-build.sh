@@ -17,45 +17,65 @@ expect() {
   fi
 }
 
-expect "the README alone needs no build" false 'README.md
-'
-expect "documents in any directory need no build" false 'CHANGELOG.md
-docs/FEATURES.md
-docs/FEATURES.jp.md
-docs/images/graph.png
-'
-expect "a source file needs the builds" true 'src/main.rs
+document() {
+  expect "$1 alone needs no build" false "$1
+"
+}
+
+not_a_document() {
+  expect "$1 needs the builds: $2" true "$1
+"
+}
+
+document README.md
+document CHANGELOG.md
+document .github/SECURITY.md
+document docs/FEATURES.md
+document docs/FEATURES.jp.md
+document docs/images/screenshot-dark.png
+document docs/images/logo.svg
+
+expect "documents together need no build" false 'README.md
+docs/README.jp.md
+docs/images/screenshot-light.png
 '
 expect "one source file among documents needs the builds" true 'README.md
 frontend/src/App.tsx
 docs/QUALITY.md
 '
-expect "a Markdown file of the frontend needs the builds" true 'frontend/README.md
-'
-expect "a decision record needs the builds: cargo test reads them" true 'docs/adr/README.md
-'
-expect "the workflow itself needs the builds" true '.github/workflows/ci.yml
-'
-expect "a file only named like the docs directory needs the builds" true 'docs.rs
-'
-expect "a file whose name only ends like Markdown needs the builds" true 'src/notes.md.rs
-'
 expect "a change that names no path needs the builds" true ''
+expect "a last path without its line end is still read" true 'README.md
+src/main.rs'
 
+not_a_document src/main.rs "a source file"
+not_a_document docs/adr/README.md "cargo test reads the decision records"
+not_a_document docs/adr/0001-first.jp.md "cargo test reads the decision records"
+not_a_document .github/workflows/ci.yml "the workflow itself"
+not_a_document src/help.md "Markdown the program could embed"
+not_a_document tests/fixtures/sample.md "Markdown a test could read"
+not_a_document packaging/apt/README.md "Markdown a package could carry"
+not_a_document frontend/README.md "Markdown of the frontend"
+not_a_document docs/build.rs "a program kept in docs/"
+not_a_document docs/images/draw.py "a program kept among the images"
+not_a_document docs/guide/intro.md "a directory of docs/ nothing vouches for"
+not_a_document docs/images/raw/shot.png "a directory of the images nothing vouches for"
+not_a_document sub/README.md "a README that is not the root one"
+not_a_document docs.rs "a file only named like the docs directory"
+not_a_document docs/notes.md.rs "a name that only holds .md"
+not_a_document LICENSE-MIT "a file the package carries"
+
+# A file moved from the source into docs/: two trees, no commit.
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git -C "$work" init -q
-git -C "$work" config user.name test
-git -C "$work" config user.email test@example.invalid
-git -C "$work" config commit.gpgsign false
 mkdir "$work/src" "$work/docs"
 printf 'fn main() {}\n' >"$work/src/main.rs"
 git -C "$work" add -A
-git -C "$work" commit -q -m "a source file"
+before="$(git -C "$work" write-tree)"
 git -C "$work" mv src/main.rs docs/main.md
-git -C "$work" commit -q -m "move it among the documents"
+after="$(git -C "$work" write-tree)"
 expect "a source file moved among the documents needs the builds" true \
-  "$(git -C "$work" diff --no-renames --name-only HEAD~1 HEAD)
+  "$(git -C "$work" diff --no-renames --name-only "$before" "$after")
 "
 
 if [ "$failures" -ne 0 ]; then
