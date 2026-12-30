@@ -17,7 +17,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  scope:
+    # A change to documents alone runs none of the jobs that build and test
+    # the program; they wait for this answer and are skipped on `false`.
+    name: What the change touches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.answer.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The paths are read between the push base / PR base and the head.
+          fetch-depth: 0
+      - name: Examples of the answer
+        run: bash .github/scripts/test-needs-build.sh
+      - name: Answer whether the builds are needed
+        id: answer
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          paths="$(git diff --name-only "$BASE" "$GITHUB_SHA" || true)"
+          echo "build=$(printf '%s\n' "$paths" | bash .github/scripts/needs-build.sh)" >> "$GITHUB_OUTPUT"
+
   rust:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
     name: Rust (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -65,6 +91,8 @@ jobs:
         run: cargo doc --no-deps --document-private-items
 
   rustfmt:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
     # Formatting is the same on every platform, so one runner checks it.
     name: Rust formatting
     runs-on: ubuntu-latest
@@ -80,6 +108,8 @@ jobs:
       - run: cargo fmt --check
 
   rust-version:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
     # Cargo holds each package to the toolchain in use, not to one another,
     # so nothing else notices a dependency update that outgrows the line.
     # The comparison names the dependency; the build with the declared
@@ -110,6 +140,8 @@ jobs:
           cargo "+$declared" check --locked --all-targets
 
   android:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
     # Termux ships from a cross build (rfd/open are cfg'd out on Android);
     # keep it compiling on every push so a tag never discovers the breakage.
     name: Android (cargo check)
@@ -137,6 +169,8 @@ jobs:
       - run: cargo check --target aarch64-linux-android
 
   deb:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
     # The Debian package on the release's build image (ADR 0034): a debug
     # build is enough to check the package's layout, its Depends and the
     # oldest glibc it declares, by installing it with apt.
@@ -171,6 +205,8 @@ jobs:
           sh packaging/apt/install-test.sh deb "$version" ${{ matrix.arch }}
 
   web:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
     name: Frontend + Storybook
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -207,6 +243,8 @@ jobs:
       - run: pnpm test:storybook
 
   e2e:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
     name: Playwright E2E
     runs-on: ubuntu-latest
     timeout-minutes: 30

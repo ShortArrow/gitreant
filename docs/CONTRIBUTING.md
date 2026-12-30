@@ -110,6 +110,12 @@ responsibility for — is defined in [QUALITY.md](QUALITY.md).
 
 `.github/workflows/ci.yml` runs:
 
+- **scope**: answers whether the change needs the jobs that build and test
+  the program (`.github/scripts/needs-build.sh`). A change that touches
+  documents alone — Markdown files and files under `docs/`, outside
+  `frontend/` and `docs/adr/` — skips **rust**, **rustfmt**, the declared
+  Rust version, Android, the Debian packages, **web** and **e2e**; the
+  decision records count as code because `tests/docs.rs` reads them
 - **rust**: `cargo build` + `cargo test` on Linux / macOS / Windows
 - **rustfmt**: `cargo fmt --check`; run `cargo fmt` before committing Rust
 - **web**: frontend `pnpm peers check`, `pnpm build` (includes type check),
