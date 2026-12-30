@@ -101,3 +101,16 @@ test("no base is offered where the base already holds the commit or none is foun
   expect(baseFor("root", { commits, refs }, none)).toBeNull();
   expect(baseFor("f1", { commits, refs: [branch("feature", "f1")] }, none)).toBeNull();
 });
+
+test("a pull request that names no base leaves the default choice", () => {
+  const prs = new Map([["feature", pr(7, "feature")]]);
+  expect(baseFor("f1", { commits, refs }, prs)).toEqual({
+    branch: "main",
+    revision: "main",
+  });
+});
+
+test("a pull request whose base is not loaded offers no base", () => {
+  const prs = new Map([["feature", pr(7, "feature", "release")]]);
+  expect(baseFor("f1", { commits, refs }, prs)).toBeNull();
+});

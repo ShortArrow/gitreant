@@ -113,3 +113,17 @@ test("a view already holding what was settled is kept as it is", () => {
   expect(again.commits[0]).toBe(filled.commits[0]);
   expect(again.commits[1].stat).toEqual({ added: 3, deleted: 0 });
 });
+
+test("a count and a signature settled for one commit both stay", () => {
+  const settled = new Settled();
+  settled.counted("r", [{ id: "a", stat: { added: 2, deleted: 1 } }]);
+  settled.verified("r", [{ id: "a", verified: true }]);
+  const [a] = settled.applyTo(
+    view("r", [commit("a", { verifying: true })]),
+  ).commits;
+  expect([a.stat, a.verified, a.verifying]).toEqual([
+    { added: 2, deleted: 1 },
+    true,
+    false,
+  ]);
+});

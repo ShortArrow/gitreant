@@ -28,3 +28,9 @@ test("bodyCache forgets a failed ask, so the next one asks again", async () => {
   expect(await get("a")).toBe("Why.");
   expect(calls).toBe(2);
 });
+
+test("bodyCache keeps each commit's body apart", async () => {
+  const get = bodyCache(async (id) => `body of ${id}`);
+  expect(await get("a")).toBe("body of a");
+  expect(await get("b")).toBe("body of b");
+});

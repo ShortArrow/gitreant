@@ -106,3 +106,21 @@ test("focusPane clamps to the existing panes", () => {
   expect(focusPane(split, 5).focused).toBe(1);
   expect(focusPane(split, -1).focused).toBe(0);
 });
+
+test("closing the focused first pane's only tab focuses the pane that takes its place", () => {
+  const three: PaneLayout = {
+    panes: [
+      { tabs: ["a"], activeId: "a" },
+      { tabs: ["b"], activeId: "b" },
+      { tabs: ["c"], activeId: "c" },
+    ],
+    focused: 0,
+  };
+  expect(closeTab(three, "a")).toEqual({
+    panes: [
+      { tabs: ["b"], activeId: "b" },
+      { tabs: ["c"], activeId: "c" },
+    ],
+    focused: 0,
+  });
+});

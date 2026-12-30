@@ -192,3 +192,11 @@ test("clicking a day again walks its commits from the newest, round to the newes
   expect(nextInDay(day, "noon")).toBe("early");
   expect(nextInDay(day, "early")).toBe("late");
 });
+
+test("a day with some commits counted is shaded by those", () => {
+  const day = oneDay(
+    commit("a", at(2026, 10, 22, 9), { added: 3, deleted: 1 }),
+    commit("b", at(2026, 10, 22, 10)),
+  );
+  expect(dayShade(day, "both")).toMatchObject({ added: 0.75 });
+});

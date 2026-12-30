@@ -155,6 +155,7 @@ test("resolveTheme prefers the stored value over the OS preference", () => {
   expect(resolveTheme(null, true)).toBe("dark");
   expect(resolveTheme("garbage", false)).toBe("light");
   expect(toggleTheme("dark")).toBe("light");
+  expect(toggleTheme("light")).toBe("dark");
 });
 
 test("collapsed submodules are kept per repository in one stored value", () => {

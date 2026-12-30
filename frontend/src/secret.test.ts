@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { apiFetch, initSecret, secretFrom } from "./secret";
+import { apiFetch, initSecret, onUnauthorized, secretFrom } from "./secret";
 
 test("secretFrom reads the secret the address hands over", () => {
   expect(secretFrom("#token=5ec2e7")).toBe("5ec2e7");
@@ -104,4 +104,62 @@ test("the page takes the secret posted or handed to it, and keeps it out of the 
     ),
   ).toBe("f00d");
   expect(addresses).toEqual(["/", "/"]);
+});
+
+test("a secret posted to the page wins over one in the address, and leaves the page", async () => {
+  const removed: string[] = [];
+  expect(
+    await secretSent(
+      "#token=f00d",
+      memoryStorage(),
+      memoryStorage(),
+      "5ec2e7",
+      [],
+      removed,
+    ),
+  ).toBe("5ec2e7");
+  expect(removed).toEqual(["5ec2e7"]);
+});
+
+/** A storage the browser refuses, as when storage is blocked. */
+function refusedStorage(): Storage {
+  const refuse = () => {
+    throw new DOMException("denied", "SecurityError");
+  };
+  return {
+    length: 0,
+    clear: refuse,
+    getItem: refuse,
+    key: refuse,
+    removeItem: refuse,
+    setItem: refuse,
+  };
+}
+
+test("without storage, the page still sends the secret it was handed", async () => {
+  expect(
+    await secretSent("#token=5ec2e7", refusedStorage(), refusedStorage()),
+  ).toBe("5ec2e7");
+  expect(await secretSent("", refusedStorage(), refusedStorage())).toBeNull();
+});
+
+test("only a 401 reports a refusal, and a stopped listener hears no more", async () => {
+  const heard = vi.fn();
+  const answers = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
+  vi.stubGlobal("fetch", answers);
+  try {
+    const stop = onUnauthorized(heard);
+    answers.mockResolvedValueOnce(new Response("x", { status: 403 }));
+    await apiFetch("/api/list");
+    expect(heard).not.toHaveBeenCalled();
+    answers.mockResolvedValueOnce(new Response("x", { status: 401 }));
+    await apiFetch("/api/list");
+    expect(heard).toHaveBeenCalledOnce();
+    stop();
+    answers.mockResolvedValueOnce(new Response("x", { status: 401 }));
+    await apiFetch("/api/list");
+    expect(heard).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

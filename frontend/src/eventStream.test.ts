@@ -167,3 +167,11 @@ test("closing during the wait to connect again cancels it", async () => {
   await vi.advanceTimersByTimeAsync(60_000);
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
+
+test("sseReader ignores a retry with anything after its digits", () => {
+  expect(read("retry: 100ms\n\n")).toEqual([]);
+});
+
+test("sseReader reads a field without a colon as an empty value", () => {
+  expect(read("data\n\n")).toEqual([["message", ""]]);
+});

@@ -221,3 +221,8 @@ test("only the range's commits still being counted are counting", () => {
   expect(sums.counting).toBe(1);
   expect(withinRange(sums, 150).counting).toBe(0);
 });
+
+test("the nearest commit on a tie is the earlier one", () => {
+  const sums = cumulative(branchCommits(history, "merge"));
+  expect(nearest(sums.points, 150)).toBe(0);
+});
