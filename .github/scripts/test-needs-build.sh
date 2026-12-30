@@ -78,6 +78,16 @@ expect "a source file moved among the documents needs the builds" true \
   "$(git -C "$work" diff --no-renames --name-only "$before" "$after")
 "
 
+# The workflow must list paths the same way, or the example above pins
+# only this file.
+if grep -q -- 'git diff --no-renames --name-only "$BASE" "$GITHUB_SHA"' \
+  "$here/../workflows/ci.yml"; then
+  echo "ok: the workflow lists both paths of a moved file"
+else
+  echo "FAIL: the workflow does not list paths with --no-renames"
+  failures=$((failures + 1))
+fi
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures example(s) failed"
   exit 1
