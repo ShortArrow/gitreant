@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Answer whether a change needs the jobs that build and test the program.
 #
-# Usage: git diff --name-only BASE HEAD | needs-build.sh
+# Usage: git diff --no-renames --name-only BASE HEAD | needs-build.sh
+#
+# Without --no-renames a file moved out of the source into docs/ is listed
+# under its new path alone and would pass for a document.
 #
 # Reads the paths a change touches, one a line, and prints `false` when
 # every one is a document: a Markdown file or a file under docs/, outside

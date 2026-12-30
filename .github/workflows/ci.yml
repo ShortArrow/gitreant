@@ -38,7 +38,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          paths="$(git diff --name-only "$BASE" "$GITHUB_SHA" || true)"
+          paths="$(git diff --no-renames --name-only "$BASE" "$GITHUB_SHA" || true)"
           echo "build=$(printf '%s\n' "$paths" | bash .github/scripts/needs-build.sh)" >> "$GITHUB_OUTPUT"
 
   rust:
