@@ -292,3 +292,10 @@ find: "--",
 with: "--no-color",
 run: --test git_adapter
 test: diffs_a_file_named_like_an_option
+
+break: any program answering on the port counts as a running server
+file: src/server/client.rs
+find: Ok((200, body)) => body.trim().starts_with(PING_MARKER),
+with: Ok((200, _)) => true,
+run: --lib
+test: only_a_reply_that_names_gitreant_is_a_running_server
