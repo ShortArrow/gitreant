@@ -327,3 +327,17 @@ find: held(column + 1)
 with: held(column * 1)
 run: --lib
 test: a_past_palette_lane_avoids_its_right_neighbor
+
+break: after removing one repository, list --verbose says "how it came is unknown" and list --json reports null for the remaining repositories
+file: src/app/session.rs
+find: self.added.retain(|p, _| p.to_string_lossy() != id);
+with: self.added.retain(|p, _| p.to_string_lossy() == id);
+run: --lib
+test: removing_one_repository_keeps_how_the_other_came
+
+break: walking commits reports no progress updates; only the final total is sent
+file: src/app/session.rs
+find: if commits % 64 == 0 {
+with: if commits + 64 == 0 {
+run: --lib
+test: a_count_below_the_total_is_reported_and_the_last_report_equals_the_total
