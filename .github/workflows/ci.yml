@@ -325,6 +325,29 @@ jobs:
       - name: Check the tracked files
         run: bash .github/scripts/check-editorconfig.sh
 
+  breaks:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
+    # Every record in tests/breaks.txt must make its named test fail.
+    # Each test fails on a break; each break is a rebuild, so this runs on one
+    # runner, not on the platform matrix.
+    name: Recorded break tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # rfd links system libwayland on Linux (wayland-backend `client_system`).
+      - name: Install Linux build deps
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: bash .github/scripts/check-breaks.sh
+
   release-scripts:
     # The release workflow only runs on a tag, so its scripts are exercised
     # here, along with the changelog the next release will read.
@@ -337,8 +360,8 @@ jobs:
           persist-credentials: false
       - run: bash .github/scripts/test-release-scripts.sh
       - run: bash packaging/apt/test-build-deb.sh
-      # The break check rebuilds for every break, so only its examples run
-      # here; the check itself is run by hand.
+      # This step runs examples of check-breaks.sh; the check itself runs in the
+      # `breaks` job.
       - name: Examples of the break check
         run: bash .github/scripts/test-breaks.sh
       - name: The released version has notes in CHANGELOG.md

@@ -100,7 +100,7 @@ $ bash .github/scripts/check-breaks.sh           # every break
 $ bash .github/scripts/check-breaks.sh tests/breaks.txt origin  # those naming "origin"
 ```
 
-It rebuilds for every break, so it is run by hand and not in CI. A new
+It rebuilds for every break, so CI runs it on one runner only. A new
 test that pins a line gets a record there.
 
 When each layer must be green — and what gitreant does and does not take
@@ -113,7 +113,8 @@ responsibility for — is defined in [QUALITY.md](QUALITY.md).
 - **scope**: answers whether the change needs the jobs that build and test
   the program, using `.github/scripts/needs-build.sh`. When every file a pull
   request or a push to `main` changes is a document, the jobs `rust`,
-  `rustfmt`, `rust-version`, `android`, `deb`, `web` and `e2e` are skipped.
+  `rustfmt`, `rust-version`, `android`, `deb`, `web`, `e2e` and `breaks` are
+  skipped.
   The documents are `README.md`, `CHANGELOG.md`, `.github/SECURITY.md`,
   Markdown files directly in `docs/`, and PNG, SVG, JPG, JPEG, GIF or WebP
   files directly in `docs/images/`. The decision records in `docs/adr/` are
