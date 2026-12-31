@@ -49,7 +49,7 @@ Use `aurora`'s tab.
 | Drag the graph's background sideways, then let go | The thickness tilts as you drag, and turns back on release |
 | Click that commit | The detail pane lists `docs/graph.md`, `src/graph.rs` and `src/lanes.rs` |
 | Click `Diff all` | Each file's diff shows, and reads correctly |
-| Press `↑`, then `↓`, then `Esc` until the selection clears | The selection moves up a row and back, and `Esc` closes the diff, then clears the selection |
+| Press `Esc`, then `↑`, then `↓`, then `Esc` | `Esc` closes the diff and keeps the commit selected, the selection moves up a row and back, then `Esc` clears the selection |
 | Click `Lines over time`, then click it again | A chart replaces the rows, then the rows come back |
 | Click `Calendar`, then a shaded day | The calendar shows under the rows, and the day's commits are selected in the rows |
 | Right-click the submodule's graph, and choose to open it in a tab | A tab opens with the submodule's history |
