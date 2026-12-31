@@ -325,6 +325,25 @@ jobs:
       - name: Check the tracked files
         run: bash .github/scripts/check-editorconfig.sh
 
+  breaks:
+    needs: scope
+    if: needs.scope.outputs.build == 'true'
+    name: Tests fail on the recorded breaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Linux build deps
+        run: sudo apt-get update && sudo apt-get install -y libwayland-dev
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: bash .github/scripts/check-breaks.sh
+
   release-scripts:
     # The release workflow only runs on a tag, so its scripts are exercised
     # here, along with the changelog the next release will read.
