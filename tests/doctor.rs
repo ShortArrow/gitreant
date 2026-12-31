@@ -1,4 +1,4 @@
-//! `gitreant doctor` never runs a program the repository names (ADR 0078).
+//! `gitreant doctor` never runs the `gpg.program` a repository sets (ADR 0078).
 //! Its report on git and a port with no server follows the manual acceptance row.
 
 use std::path::Path;
@@ -69,7 +69,7 @@ fn free_port() -> u16 {
 
 /// Given a free port with no gitreant server running.
 /// When the built binary is run with `doctor --port <port>`.
-/// Then stdout has a line starting `[ok] git version`, and no line naming port `<port>` starts with `[ok]`.
+/// Then stdout has a line starting `[ok] git version`; at least one line names port `<port>`; and every line naming that port says `no` and `server`.
 /// docs/ACCEPTANCE.md, "Open the page", the doctor row.
 #[test]
 fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
@@ -96,7 +96,9 @@ fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
         .collect();
     assert!(!naming_the_port.is_empty(), "{stdout}");
     assert!(
-        naming_the_port.iter().all(|line| !line.starts_with("[ok]")),
+        naming_the_port
+            .iter()
+            .all(|line| line.contains("no ") && line.contains("server")),
         "{stdout}"
     );
 }
