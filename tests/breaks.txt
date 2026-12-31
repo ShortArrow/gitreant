@@ -327,3 +327,24 @@ find: held(column + 1)
 with: held(column * 1)
 run: --lib
 test: a_past_palette_lane_avoids_its_right_neighbor
+
+break: a named repository fails with "server exited during startup"; only --foreground shows "no git repositories to display"
+file: src/app/session.rs
+find: self.paths.is_empty()
+with: self.paths.is_empty() || true
+run: --lib
+test: a_new_session_is_empty_until_a_repository_is_added
+
+break: after removing one repository, list --verbose says "how it came is unknown" and list --json reports null for the remaining repositories
+file: src/app/session.rs
+find: self.added.retain(|p, _| p.to_string_lossy() != id);
+with: self.added.retain(|p, _| p.to_string_lossy() == id);
+run: --lib
+test: removing_one_repository_keeps_how_the_other_came
+
+break: walking commits reports no progress updates; only the final total is sent
+file: src/app/session.rs
+find: if commits % 64 == 0 {
+with: if commits + 64 == 0 {
+run: --lib
+test: progress_is_reported_every_64_commits_and_at_the_end

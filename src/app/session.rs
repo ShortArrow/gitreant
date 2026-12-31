@@ -785,6 +785,83 @@ mod tests {
     }
 
     #[test]
+    fn a_new_session_is_empty_until_a_repository_is_added() {
+        let tmp = tempfile::tempdir().unwrap();
+        init_repo(tmp.path());
+        let mut session = Session::new();
+
+        assert!(session.is_empty());
+        session.add(tmp.path()).unwrap();
+        assert!(!session.is_empty());
+    }
+
+    #[test]
+    fn removing_one_repository_keeps_how_the_other_came() {
+        let kept = tempfile::tempdir().unwrap();
+        let removed = tempfile::tempdir().unwrap();
+        init_repo(kept.path());
+        init_repo(removed.path());
+        let mut session = Session::new();
+        let (kept_id, _) = session
+            .add_from(kept.path(), Added::now(Via::Browser, Some("add")))
+            .unwrap();
+        let (removed_id, _) = session.add(removed.path()).unwrap();
+
+        session.remove(&removed_id);
+
+        assert_eq!(session.added_of(&kept_id).unwrap().via, Via::Browser);
+    }
+
+    /// A repository of `count` commits in one line, written by one
+    /// `git fast-import`.
+    fn linear_repo(dir: &Path, count: usize) {
+        use std::io::Write;
+        init_repo(dir);
+        let mut stream = String::new();
+        for n in 1..=count {
+            stream.push_str("commit refs/heads/line\n");
+            stream.push_str(&format!("mark :{n}\n"));
+            stream.push_str(&format!(
+                "committer Tester <tester@example.com> {} +0000\n",
+                1_700_000_000 + n
+            ));
+            stream.push_str("data 2\nc\n");
+            if n > 1 {
+                stream.push_str(&format!("from :{}\n", n - 1));
+            }
+            stream.push('\n');
+        }
+        let mut child = Command::new("git")
+            .current_dir(dir)
+            .args(["fast-import", "--quiet"])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(stream.as_bytes())
+            .unwrap();
+        assert!(child.wait().unwrap().success());
+    }
+
+    #[test]
+    fn progress_is_reported_every_64_commits_and_at_the_end() {
+        let tmp = tempfile::tempdir().unwrap();
+        linear_repo(tmp.path(), 129);
+        let session = Mutex::new(Session::new());
+        let mut reported = Vec::new();
+
+        let (view, _) = read_view_with(&session, tmp.path(), ExternalTools::NoGit, |commits| {
+            reported.push(commits)
+        });
+
+        assert_eq!(view.total, 129);
+        assert_eq!(reported, [64, 128, 129]);
+    }
+
+    #[test]
     fn a_repository_remembers_how_it_came() {
         let tmp = tempfile::tempdir().unwrap();
         init_repo(tmp.path());
