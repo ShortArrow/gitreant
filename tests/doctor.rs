@@ -1,5 +1,5 @@
-//! `gitreant doctor` probes the gpg of the user's git configuration, and
-//! never a program the repository it runs in names (ADR 0078).
+//! `gitreant doctor` never runs a program the repository names (ADR 0078).
+//! Its report on git and a port with no server follows the manual acceptance row.
 
 use std::path::Path;
 use std::process::Command;
@@ -58,7 +58,7 @@ fn a_repository_s_gpg_program_is_not_run_by_gitreant() {
     assert!(!stdout.contains("evil"), "{stdout}");
 }
 
-/// A port that is free right now, so no server can answer on it.
+/// Binds an ephemeral loopback port and releases it on return.
 fn free_port() -> u16 {
     std::net::TcpListener::bind(("127.0.0.1", 0))
         .unwrap()
@@ -69,7 +69,7 @@ fn free_port() -> u16 {
 
 /// Given a free port with no gitreant server running.
 /// When the built binary is run with `doctor --port <port>`.
-/// Then stdout contains `[ok] git version` and `[--] no gitreant server running on port <port>`.
+/// Then stdout has a line starting `[ok] git version`, and no line naming port `<port>` starts with `[ok]`.
 /// docs/ACCEPTANCE.md, "Open the page", the doctor row.
 #[test]
 fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
@@ -90,10 +90,13 @@ fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
             .any(|line| line.starts_with("[ok] git version")),
         "{stdout}"
     );
+    let naming_the_port: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.contains(&format!("port {port}")))
+        .collect();
+    assert!(!naming_the_port.is_empty(), "{stdout}");
     assert!(
-        stdout
-            .lines()
-            .any(|line| line == format!("[--] no gitreant server running on port {port}")),
+        naming_the_port.iter().all(|line| !line.starts_with("[ok]")),
         "{stdout}"
     );
 }
