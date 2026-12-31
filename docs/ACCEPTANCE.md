@@ -63,7 +63,7 @@ These steps reach programs outside the browser.
 | Click `Add repository`, then `Choose folder…`, and pick `frontend/screenshot/.tmp/site` | The system's folder dialog opens in front of the browser, and `site` joins the list | no automated test |
 | In `aurora`, click `Uncommitted changes`, right-click `ideas.txt` and choose `Reveal in file manager` | The file manager shows `ideas.txt`, and nothing else starts | no automated test |
 | Run `gitreant editor add acceptance <a text editor's program> "{path}"`, reload the page, and right-click `ideas.txt` again | The menu has `Open with acceptance`, and choosing it opens the file in that editor | no automated test |
-| Run `gitreant editor remove acceptance` | `gitreant editor list` no longer lists it | no automated test |
+| Run `gitreant editor remove acceptance` | `gitreant editor list` no longer lists it | `tests/editor_cli.rs::removing_an_editor_removes_it_from_the_list` |
 
 ## Stop the server
 

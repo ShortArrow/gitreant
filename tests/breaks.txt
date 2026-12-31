@@ -348,3 +348,10 @@ find: doctor::render(&reports, ping(cli.port()), cli.port())
 with: doctor::render(&reports, true, cli.port())
 run: --test doctor
 test: a_doctor_without_a_server_reports_git_and_no_server_on_the_port
+
+break: removing an editor leaves it in the list
+file: src/main.rs
+find: list.retain(|editor| editor.name != *name);
+with: list.retain(|_| true);
+run: --test editor_cli
+test: removing_an_editor_removes_it_from_the_list

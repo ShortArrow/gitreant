@@ -55,3 +55,29 @@ fn the_cli_adds_lists_and_removes_editors() {
         .status
         .success());
 }
+
+fn lists_acceptance(listed: &str) -> bool {
+    listed.lines().any(|line| line.starts_with("acceptance:"))
+}
+
+/// Given a configuration directory that was empty before `gitreant editor add acceptance a-text-editor {path}` was run with it as `GITREANT_CONFIG_DIR`, and with that same configuration directory `gitreant editor list` prints a line starting `acceptance:`.
+/// When `gitreant editor remove acceptance` is run.
+/// Then `gitreant editor list` prints no line starting `acceptance:`.
+/// docs/ACCEPTANCE.md: Run `gitreant editor remove acceptance`
+#[test]
+fn removing_an_editor_removes_it_from_the_list() {
+    let tmp = tempfile::tempdir().unwrap();
+    let config = tmp.path();
+    let added = gitreant(
+        config,
+        &["editor", "add", "acceptance", "a-text-editor", "{path}"],
+    );
+    assert!(added.status.success(), "{added:?}");
+    let before = stdout(&gitreant(config, &["editor", "list"]));
+    assert!(lists_acceptance(&before), "{before}");
+
+    gitreant(config, &["editor", "remove", "acceptance"]);
+
+    let after = stdout(&gitreant(config, &["editor", "list"]));
+    assert!(!lists_acceptance(&after), "{after}");
+}

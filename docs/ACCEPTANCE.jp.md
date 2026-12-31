@@ -54,7 +54,7 @@ $ make build
 | `Add repository`、`Choose folder…` の順にクリックし、`frontend/screenshot/.tmp/site` を選ぶ | OS のフォルダ選択ダイアログがブラウザの手前に開き、`site` が一覧に加わる | 未作成 |
 | `aurora` で `Uncommitted changes` をクリックし、`ideas.txt` を右クリックして `Reveal in file manager` を選ぶ | ファイルマネージャが `ideas.txt` を示し、ほかに何も起動しない | 未作成 |
 | `gitreant editor add acceptance <テキストエディタのプログラム> "{path}"` を実行し、ページを再読み込みして、`ideas.txt` をもう一度右クリックする | メニューに `Open with acceptance` があり、選ぶとそのエディタでファイルが開く | 未作成 |
-| `gitreant editor remove acceptance` を実行する | `gitreant editor list` に出なくなる | 未作成 |
+| `gitreant editor remove acceptance` を実行する | `gitreant editor list` に出なくなる | `tests/editor_cli.rs::removing_an_editor_removes_it_from_the_list` |
 
 ## サーバを止める
 
