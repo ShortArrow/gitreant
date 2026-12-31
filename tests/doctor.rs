@@ -57,3 +57,43 @@ fn a_repository_s_gpg_program_is_not_run_by_gitreant() {
     assert!(!marker.exists(), "the repository's program ran: {stdout}");
     assert!(!stdout.contains("evil"), "{stdout}");
 }
+
+/// A port that is free right now, so no server can answer on it.
+fn free_port() -> u16 {
+    std::net::TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+/// Given a free port with no gitreant server running.
+/// When the built binary is run with `doctor --port <port>`.
+/// Then stdout contains `[ok] git version` and `[--] no gitreant server running on port <port>`.
+/// docs/ACCEPTANCE.md, "Open the page", the doctor row.
+#[test]
+fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
+    let state = tempfile::tempdir().unwrap();
+    let port = free_port();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_gitreant"))
+        .current_dir(state.path())
+        .env("GITREANT_STATE_DIR", state.path().join("state"))
+        .args(["doctor", "--port", &port.to_string()])
+        .output()
+        .unwrap();
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line.starts_with("[ok] git version")),
+        "{stdout}"
+    );
+    assert!(
+        stdout
+            .lines()
+            .any(|line| line == format!("[--] no gitreant server running on port {port}")),
+        "{stdout}"
+    );
+}

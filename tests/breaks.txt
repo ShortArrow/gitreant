@@ -341,3 +341,10 @@ find: if commits % 64 == 0 {
 with: if commits + 64 == 0 {
 run: --lib
 test: a_count_below_the_total_is_reported_and_the_last_report_equals_the_total
+
+break: doctor reports that a server is running whether or not one answers
+file: src/main.rs
+find: doctor::render(&reports, ping(cli.port()), cli.port())
+with: doctor::render(&reports, true, cli.port())
+run: --test doctor
+test: a_doctor_without_a_server_reports_git_and_no_server_on_the_port
