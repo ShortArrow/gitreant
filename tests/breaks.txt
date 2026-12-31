@@ -299,3 +299,31 @@ find: Ok((200, body)) => body.trim().starts_with(PING_MARKER),
 with: Ok((200, _)) => true,
 run: --lib
 test: only_a_reply_that_names_gitreant_is_a_running_server
+
+break: stash helper links are drawn like ordinary links
+file: src/domain/graph.rs
+find: !*b
+with: *b || true
+run: --lib
+test: dashed_serializes_only_when_set
+
+break: a held fork lane stays occupied after its parent
+file: src/domain/graph.rs
+find: self.lanes[lane] = Some(format!("hold:{parent}"));
+with: let _ = (lane, parent);
+run: --lib
+test: a_held_fork_lane_is_reused_after_its_parent
+
+break: a side branch shifts the spine out of lane zero
+file: src/domain/graph.rs
+find: if is_first && my_lane == 0 {
+with: if is_first || my_lane == 0 {
+run: --lib
+test: a_side_branch_does_not_shift_the_spine
+
+break: a new lane can reuse its right neighbor's color past the palette
+file: src/domain/graph.rs
+find: held(column + 1)
+with: held(column * 1)
+run: --lib
+test: a_past_palette_lane_avoids_its_right_neighbor

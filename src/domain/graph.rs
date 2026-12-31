@@ -836,4 +836,86 @@ mod tests {
             g.lane_count
         );
     }
+
+    #[test]
+    fn dashed_serializes_only_when_set() {
+        let g = layout(
+            &[stash("S", &["B", "I"]), ci("I", &["B"]), ci("B", &[])],
+            None,
+        );
+        let json = |from: &str, to: &str| {
+            let edge = g.edges.iter().find(|e| e.from == from && e.to == to);
+            serde_json::to_value(edge.unwrap()).unwrap()
+        };
+
+        assert_eq!(json("S", "I")["dashed"], true);
+        let solid = json("S", "B");
+        assert!(solid.get("dashed").is_none(), "{solid}");
+    }
+
+    #[test]
+    fn a_held_fork_lane_is_reused_after_its_parent() {
+        //   M    [A, B]
+        //   B    [Base]
+        //   A    [Base]   (forks into Base, holding lane 0)
+        //   Base []
+        //   D    []       (independent tip below Base)
+        let g = layout(
+            &[
+                ci("M", &["A", "B"]),
+                ci("B", &["Base"]),
+                ci("A", &["Base"]),
+                ci("Base", &[]),
+                ci("D", &[]),
+            ],
+            None,
+        );
+
+        let lane_of = |id: &str| g.nodes.iter().find(|n| n.id == id).unwrap().lane;
+        assert_eq!(lane_of("A"), 0);
+        assert_eq!(lane_of("D"), 0, "the held fork lane was never freed");
+        assert_eq!(g.lane_count, 2);
+    }
+
+    #[test]
+    fn a_side_branch_does_not_shift_the_spine() {
+        //   Y    [H]      (a commit above the head)
+        //   X    [P]      (a branch off P, listed above the head)
+        //   H    [P]      (head)
+        //   P    []
+        let g = layout(
+            &[
+                ci("Y", &["H"]),
+                ci("X", &["P"]),
+                ci("H", &["P"]),
+                ci("P", &[]),
+            ],
+            Some("H"),
+        );
+
+        let lane_of = |id: &str| g.nodes.iter().find(|n| n.id == id).unwrap().lane;
+        assert_eq!(lane_of("H"), 0);
+        assert_eq!(lane_of("P"), 0);
+        assert_eq!(lane_of("X"), 1);
+    }
+
+    #[test]
+    fn a_past_palette_lane_avoids_its_right_neighbor() {
+        // Ten lanes at once; the line in lane 7 ends at its root R while the
+        // rest still run, and N then starts in that lane between two others.
+        let mut commits = vec![ci("Top", &["Bot"])];
+        commits.extend((1..=9).map(|i| {
+            let parent = if i == 7 { "R" } else { "Bot" };
+            ci(&format!("T{i}"), &[parent])
+        }));
+        commits.extend([ci("R", &[]), ci("N", &["Bot"]), ci("Bot", &[])]);
+        let g = layout(&commits, Some("Top"));
+
+        let node = |id: &str| g.nodes.iter().find(|n| n.id == id).unwrap();
+        assert_eq!(node("N").lane, 7);
+        assert_eq!(node("T6").lane, 6);
+        assert_eq!(node("T8").lane, 8);
+        assert_ne!(node("N").color, node("T6").color);
+        assert_ne!(node("N").color, node("T8").color);
+    }
 }
