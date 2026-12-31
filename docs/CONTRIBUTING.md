@@ -104,10 +104,17 @@ It rebuilds for every break, so CI runs it on one runner only. A new
 test that pins a line gets a record there.
 
 A test that automates a row of docs/ACCEPTANCE.md says Given, When, Then in
-its doc comment and names the row there; the row names the test in its
-`Automated test` column in both language versions. A row without one says
-`no automated test`; .github/scripts/check-acceptance-tests.sh fails CI when
-the two do not agree.
+its doc comment and names the row there with a line of the form
+`/// docs/ACCEPTANCE.md: the row's Do text`. The row names the test in its
+`Automated test` column. The third columns of
+docs/ACCEPTANCE.md and docs/ACCEPTANCE.jp.md must have, row for row, the
+same named test, or a mark in both rows; either mark text counts. A row
+without a named test carries the mark (`no automated test` or `未作成`).
+.github/scripts/check-acceptance-tests.sh fails CI when the third columns
+of the two files do not match row for row as described above, when a row
+has neither a named test nor the mark, or when a row and a test do not
+agree. It also fails when a row naming a test has the same Do text as
+another row of the same file.
 
 When each layer must be green — and what gitreant does and does not take
 responsibility for — is defined in [QUALITY.md](QUALITY.md).
