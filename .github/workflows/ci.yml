@@ -364,6 +364,10 @@ jobs:
       # `breaks` job.
       - name: Examples of the break check
         run: bash .github/scripts/test-breaks.sh
+      - name: Examples of the acceptance check
+        run: bash .github/scripts/test-acceptance-tests.sh
+      - name: Check the acceptance tables and tests
+        run: bash .github/scripts/check-acceptance-tests.sh
       - name: The released version has notes in CHANGELOG.md
         run: >
           bash .github/scripts/release-notes.sh

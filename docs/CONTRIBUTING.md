@@ -103,6 +103,12 @@ $ bash .github/scripts/check-breaks.sh tests/breaks.txt origin  # those naming "
 It rebuilds for every break, so CI runs it on one runner only. A new
 test that pins a line gets a record there.
 
+A test that automates a row of docs/ACCEPTANCE.md says Given, When, Then in
+its doc comment and names the row there; the row names the test in its
+`Automated test` column in both language versions. A row without one says
+`no automated test`; .github/scripts/check-acceptance-tests.sh fails CI when
+the two do not agree.
+
 When each layer must be green — and what gitreant does and does not take
 responsibility for — is defined in [QUALITY.md](QUALITY.md).
 

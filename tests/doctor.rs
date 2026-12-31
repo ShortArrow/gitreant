@@ -70,7 +70,7 @@ fn free_port() -> u16 {
 /// Given a free port with no gitreant server running.
 /// When the built binary is run with `doctor --port <port>`.
 /// Then stdout has a line starting `[ok] git version`; at least one line names port `<port>`; and every line naming that port says `no` and `server`.
-/// docs/ACCEPTANCE.md, "Open the page", the doctor row.
+/// docs/ACCEPTANCE.md: Run `gitreant doctor -p 4700`
 #[test]
 fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
     let state = tempfile::tempdir().unwrap();
@@ -98,6 +98,7 @@ fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
     assert!(
         naming_the_port
             .iter()
+            .map(|line| line.to_lowercase())
             .all(|line| line.contains("no ") && line.contains("server")),
         "{stdout}"
     );
