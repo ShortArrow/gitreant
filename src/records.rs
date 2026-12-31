@@ -308,4 +308,42 @@ mod tests {
         write(&dir, &record(4000)).unwrap();
         assert_eq!(token(&dir, 4000).as_deref(), Some("secret-4000"));
     }
+
+    /// `running` lists records whose port answers, including records written
+    /// before the secret; such a record has an empty token after it is read.
+    #[test]
+    fn running_lists_an_old_record_written_before_the_secret() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("servers");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("4100.json"),
+            r#"{"port":4100,"pid":1,"started":0,"version":"0.3.0"}"#,
+        )
+        .unwrap();
+
+        let live = running(&dir, |_| true);
+
+        assert_eq!(live.len(), 1, "{live:?}");
+        assert_eq!(live[0].port, 4100);
+        assert_eq!(live[0].token, "");
+    }
+
+    /// `running` lists records in numeric port order, as the doc comment on
+    /// `running` states.
+    #[test]
+    fn running_records_are_sorted_by_port() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("servers");
+        for port in [900, 10000, 4000, 25, 300] {
+            write(&dir, &record(port)).unwrap();
+        }
+
+        let ports: Vec<u16> = running(&dir, |_| true)
+            .iter()
+            .map(|record| record.port)
+            .collect();
+
+        assert_eq!(ports, [25, 300, 900, 4000, 10000]);
+    }
 }
