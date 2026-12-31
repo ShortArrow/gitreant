@@ -341,3 +341,10 @@ find: if commits % 64 == 0 {
 with: if commits + 64 == 0 {
 run: --lib
 test: a_count_below_the_total_is_reported_and_the_last_report_equals_the_total
+
+break: a break no test notices, to see the job fail
+file: src/domain/graph.rs
+find: let start = after.map_or(0, |lane| lane + 1);
+with: let start = after.map_or(0, |lane| lane * 1);
+run: --lib
+test: a_held_fork_lane_is_reused_after_its_parent
