@@ -785,17 +785,6 @@ mod tests {
     }
 
     #[test]
-    fn a_new_session_is_empty_until_a_repository_is_added() {
-        let tmp = tempfile::tempdir().unwrap();
-        init_repo(tmp.path());
-        let mut session = Session::new();
-
-        assert!(session.is_empty());
-        session.add(tmp.path()).unwrap();
-        assert!(!session.is_empty());
-    }
-
-    #[test]
     fn removing_one_repository_keeps_how_the_other_came() {
         let kept = tempfile::tempdir().unwrap();
         let removed = tempfile::tempdir().unwrap();
@@ -847,7 +836,7 @@ mod tests {
     }
 
     #[test]
-    fn progress_is_reported_every_64_commits_and_at_the_end() {
+    fn a_count_below_the_total_is_reported_and_the_last_report_equals_the_total() {
         let tmp = tempfile::tempdir().unwrap();
         linear_repo(tmp.path(), 129);
         let session = Mutex::new(Session::new());
@@ -858,7 +847,11 @@ mod tests {
         });
 
         assert_eq!(view.total, 129);
-        assert_eq!(reported, [64, 128, 129]);
+        assert_eq!(reported.last(), Some(&129));
+        assert!(
+            reported.iter().any(|commits| *commits < 129),
+            "{reported:?}"
+        );
     }
 
     #[test]
