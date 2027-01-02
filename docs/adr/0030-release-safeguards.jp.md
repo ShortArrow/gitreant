@@ -22,7 +22,7 @@ Accepted (2026-10-04)
 - **プレリリースのタグ（`-` を含む）はリハーサルにする。** バージョンと CHANGELOG の検査を飛ばし、ビルドと GitHub Release（プレリリース扱い）までを通す。crates.io へは公開しない。
 - **crates.io への公開は `release` environment を通す。** environment はオーナーの承認を待ち、`v*` のタグだけを受け入れる。crates.io の Trusted Publishing もこの environment からのトークンだけを受け入れる。公開を見送るときは承認を拒否する（`[skip publish]` は廃止）。
 - **crates.io の確認は、分からなければ止める。** 200 なら公開済みとして何もせず、404 なら公開し、それ以外なら失敗にする。
-- **`CHANGELOG.md`（Keep a Changelog 形式）を変更の正とする。** 正式版の GitHub Release のノートは、その版の節をそのまま使う（`.github/scripts/release-notes.sh`）。リリースノートに転記されるので、リンクは絶対 URL で書く。プレリリースのノートは自動生成のままとする。
+- **`CHANGELOG.md`（Keep a Changelog 形式）を変更の正とする。** 正式版の GitHub Release のノートは、その版の節を使う（`.github/scripts/release-notes.sh`）。リリースノートに転記されるので、リンクは絶対 URL で書く。プレリリースのノートは自動生成のままとする。
 - **actions はコミットの SHA で固定し、行末のコメントに元のリリースを書く。** checkout は `persist-credentials: false`、すべてのジョブに `timeout-minutes` を付け、`gh release create` は `--verify-tag` で呼ぶ。Rust は外部の action を使わずに `rustup` で入れる。CI のワークフローにも同じ規則を当てる。
 - **脆弱性の報告先を `.github/SECURITY.md` に置く。** GitHub の非公開の脆弱性報告で受け、修正は最新版にだけ入れる。
 

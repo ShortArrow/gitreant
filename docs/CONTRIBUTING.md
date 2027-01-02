@@ -199,7 +199,7 @@ How a release is guarded is [ADR 0030](adr/0030-release-safeguards.md).
    [ACCEPTANCE.md](ACCEPTANCE.md).
 2. Move the `[Unreleased]` entries of [CHANGELOG.md](../CHANGELOG.md) under
    a `## [X.Y.Z] - YYYY-MM-DD` heading and add its compare link. The
-   section becomes the GitHub Release notes as written, so links in it are
+   section becomes the GitHub Release notes, so links in it are
    absolute URLs.
 3. Bump the version to `X.Y.Z` on `main`, in one commit with the changelog
    section: `version` in `Cargo.toml` and in `frontend/package.json`, and
