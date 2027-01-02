@@ -1159,7 +1159,7 @@ fn a_changed_final_newline_shows_its_direction_and_is_no_line_ending_change() {
     git(dir, &["config", "commit.gpgsign", "false"]);
     git(dir, &["config", "core.autocrlf", "false"]);
     let write = |lost: &str, gained: &str, mixed: &str| {
-        std::fs::write(dir.join("lost.txt"), lost).unwrap();
+        std::fs::write(dir.join("日本.txt"), lost).unwrap();
         std::fs::write(dir.join("gained.txt"), gained).unwrap();
         std::fs::write(dir.join("mixed.txt"), mixed).unwrap();
     };
@@ -1181,14 +1181,14 @@ fn a_changed_final_newline_shows_its_direction_and_is_no_line_ending_change() {
             seen,
             [
                 ("gained.txt", 1, 1, false),
-                ("lost.txt", 1, 1, false),
                 ("mixed.txt", 2, 2, false),
+                ("日本.txt", 1, 1, false),
             ]
         );
     };
 
     let text = |file: &str| read_uncommitted_diff(dir, file).unwrap().text;
-    assert_eq!(text("lost.txt"), lost);
+    assert_eq!(text("日本.txt"), lost);
     assert_eq!(text("gained.txt"), gained);
     check(&read_uncommitted(dir).unwrap().files);
 
@@ -1196,7 +1196,7 @@ fn a_changed_final_newline_shows_its_direction_and_is_no_line_ending_change() {
     commit(dir, "change", 1001);
     let head = read_repo(dir).unwrap().commits[0].id.clone();
     let text = |file: &str| read_file_diff(dir, &head, file).unwrap().text;
-    assert_eq!(text("lost.txt"), lost);
+    assert_eq!(text("日本.txt"), lost);
     assert_eq!(text("gained.txt"), gained);
     check(&read_commit(dir, &head).unwrap().files);
 }

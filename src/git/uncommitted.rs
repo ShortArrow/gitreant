@@ -92,20 +92,22 @@ pub fn read_uncommitted(path: &Path) -> Result<CommitDetail, String> {
         .as_ref()
         .is_some_and(|rest| counts.keys().any(|file| !rest.contains_key(file)));
     let other_final_newline = if seem_endings_only {
-        changing_final_newline(&output(
-            path,
-            &[
-                "diff",
-                "HEAD",
-                "-U0",
-                "-z",
-                "--no-prefix",
-                "--no-color",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--no-renames",
-            ],
-        )?)
+        changing_final_newline(
+            &output(
+                path,
+                &[
+                    "diff",
+                    "HEAD",
+                    "-U0",
+                    "--no-prefix",
+                    "--no-color",
+                    "--no-ext-diff",
+                    "--no-textconv",
+                    "--no-renames",
+                ],
+            )
+            .unwrap_or_default(),
+        )
     } else {
         HashSet::new()
     };
@@ -249,11 +251,11 @@ fn diff_entry(
     })
 }
 
-/// The files in a `git diff --no-prefix -z` patch whose final newline one
+/// The files in a `git diff --no-prefix` patch whose final newline one
 /// side has and the other lacks.
 fn changing_final_newline(patch: &str) -> HashSet<String> {
     let mut changing = HashSet::new();
-    let mut file = "";
+    let mut file = String::new();
     let mut in_hunks = false;
     let mut line_before = "";
     for line in patch.split('\n') {
@@ -263,15 +265,48 @@ fn changing_final_newline(patch: &str) -> HashSet<String> {
             in_hunks = true;
         } else if !in_hunks {
             if let Some(name) = line.strip_prefix("+++ ") {
-                file = name.strip_suffix('\t').unwrap_or(name);
+                file = unquoted(name.strip_suffix('\t').unwrap_or(name));
             }
-        } else if line.starts_with('\\') && !line_before.starts_with(' ') && !changing.remove(file)
+        } else if line.starts_with('\\') && !line_before.starts_with(' ') && !changing.remove(&file)
         {
-            changing.insert(file.to_string());
+            changing.insert(file.clone());
         }
         line_before = line;
     }
     changing
+}
+
+/// A path as a patch header names it. Git puts quotes around a name that
+/// holds a quote, a backslash, a control character or, by default, bytes
+/// beyond ASCII, and escapes those as C does.
+fn unquoted(name: &str) -> String {
+    let Some(quoted) = name.strip_prefix('"').and_then(|n| n.strip_suffix('"')) else {
+        return name.to_string();
+    };
+    let mut bytes = quoted.bytes();
+    let mut out = Vec::new();
+    while let Some(byte) = bytes.next() {
+        if byte != b'\\' {
+            out.push(byte);
+            continue;
+        }
+        out.push(match bytes.next() {
+            Some(b'a') => 7,
+            Some(b'b') => 8,
+            Some(b't') => b'\t',
+            Some(b'n') => b'\n',
+            Some(b'v') => 11,
+            Some(b'f') => 12,
+            Some(b'r') => b'\r',
+            Some(first @ b'0'..=b'3') => bytes
+                .by_ref()
+                .take(2)
+                .fold(first - b'0', |value, digit| value << 3 | (digit & 7)),
+            Some(other) => other,
+            None => b'\\',
+        });
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// An untracked file's bytes, as git would see them: a symbolic link is
@@ -522,12 +557,26 @@ mod tests {
             file("gained", format!("-a\n{marker}\n+a\n")),
             file("neither", format!("-a\n{marker}\n+a\r\n{marker}\n")),
             file("context", format!("-a\n+b\n c\n{marker}\n")),
-            file("lines that look like headers", "--- x\n+++ gained\n".into()),
+            file(
+                "lines that look like headers",
+                format!("--- x\n+++ gained\n{marker}\n"),
+            ),
+            file(
+                r#""\346\227\245 \"b\" \\ \t""#,
+                format!("-a\n+a\n{marker}\n"),
+            ),
         ]
         .concat();
         assert_eq!(
             changing_final_newline(&patch),
-            ["lost it", "gained"].map(String::from).into()
+            [
+                "lost it",
+                "gained",
+                "lines that look like headers",
+                "日 \"b\" \\ \t",
+            ]
+            .map(String::from)
+            .into()
         );
     }
 
