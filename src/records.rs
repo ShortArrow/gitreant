@@ -308,4 +308,22 @@ mod tests {
         write(&dir, &record(4000)).unwrap();
         assert_eq!(token(&dir, 4000).as_deref(), Some("secret-4000"));
     }
+
+    /// `running` lists records in numeric port order, as the doc comment on
+    /// `running` states.
+    #[test]
+    fn running_records_are_sorted_by_port() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("servers");
+        for port in [900, 10000, 4000, 25, 300] {
+            write(&dir, &record(port)).unwrap();
+        }
+
+        let ports: Vec<u16> = running(&dir, |_| true)
+            .iter()
+            .map(|record| record.port)
+            .collect();
+
+        assert_eq!(ports, [25, 300, 900, 4000, 10000]);
+    }
 }

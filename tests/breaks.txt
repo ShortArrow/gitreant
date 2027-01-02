@@ -341,3 +341,10 @@ find: if commits % 64 == 0 {
 with: if commits + 64 == 0 {
 run: --lib
 test: a_count_below_the_total_is_reported_and_the_last_report_equals_the_total
+
+break: server list is not ordered by port
+file: src/records.rs
+find: live.sort_by_key(|record| record.port);
+with:
+run: --lib
+test: running_records_are_sorted_by_port
