@@ -456,7 +456,7 @@ fn line_counts(old: &[u8], new: &[u8]) -> (usize, usize) {
 
 /// The two contents are different, but identical once every CR that ends a
 /// line is dropped.
-fn differ_only_in_line_endings(old: &[u8], new: &[u8]) -> bool {
+pub(super) fn differ_only_in_line_endings(old: &[u8], new: &[u8]) -> bool {
     fn without_cr_before_lf(data: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(data.len());
         for (i, &b) in data.iter().enumerate() {

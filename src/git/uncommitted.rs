@@ -14,7 +14,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use super::command::{git, Locks};
-use super::detail::{line_count, unified, CommitDetail, FileChange, FileDiff};
+use super::detail::{
+    blob_at, differ_only_in_line_endings, line_count, unified, CommitDetail, FileChange, FileDiff,
+};
 use super::diff_attributes::DiffAttributes;
 use super::repo::open;
 
@@ -38,6 +40,10 @@ pub struct UncommittedPath {
 /// so a stray VM image or dataset never lands in memory or in a response.
 /// A file read whole, from the working tree or a commit, has the same limit.
 pub const READ_LIMIT: u64 = 4 * 1024 * 1024;
+
+/// Objects kept in memory while the changes are listed, so that files in one
+/// directory do not each read its tree again.
+const OBJECT_CACHE_BYTES: usize = 4 * 1024 * 1024;
 
 impl UncommittedPath {
     /// An untracked directory git lists as one entry (the default
@@ -63,7 +69,8 @@ pub fn uncommitted_paths(path: &Path) -> Vec<UncommittedPath> {
 /// HEAD as the only parent, and the changed files with line counts. Fails
 /// when there is no HEAD to compare against.
 pub fn read_uncommitted(path: &Path) -> Result<CommitDetail, String> {
-    let repo = open(path)?;
+    let mut repo = open(path)?;
+    repo.object_cache_size_if_unset(OBJECT_CACHE_BYTES);
     let head = repo
         .head_id()
         .map(|id| id.detach().to_string())
@@ -88,29 +95,16 @@ pub fn read_uncommitted(path: &Path) -> Result<CommitDetail, String> {
     )
     .map(|out| parse_numstat(&out))
     .ok();
-    let seem_endings_only = beyond_endings
-        .as_ref()
-        .is_some_and(|rest| counts.keys().any(|file| !rest.contains_key(file)));
-    let other_final_newline = if seem_endings_only {
-        changing_final_newline(
-            &output(
-                path,
-                &[
-                    "diff",
-                    "HEAD",
-                    "-U0",
-                    "--no-prefix",
-                    "--no-color",
-                    "--no-ext-diff",
-                    "--no-textconv",
-                    "--no-renames",
-                ],
-            )
-            .unwrap_or_default(),
-        )
-    } else {
-        HashSet::new()
-    };
+    let seem_endings_only: Vec<&str> = counts
+        .keys()
+        .filter(|file| {
+            beyond_endings
+                .as_ref()
+                .is_some_and(|rest| !rest.contains_key(*file))
+        })
+        .map(String::as_str)
+        .collect();
+    let other_final_newline = other_final_newline(&repo, path, &seem_endings_only);
     let files = uncommitted_paths(path)
         .into_iter()
         .map(|entry| {
@@ -249,6 +243,63 @@ fn diff_entry(
         text,
         lines,
     })
+}
+
+/// The files among `files` whose change adds or removes the final newline.
+/// A file whose bytes in HEAD and on disk differ in line endings alone is
+/// settled without git, which takes seconds to print the patch of thousands
+/// of converted files. A file git cannot be asked about counts as changing.
+fn other_final_newline(repo: &gix::Repository, root: &Path, files: &[&str]) -> HashSet<String> {
+    const FILES_PER_RUN: usize = 100;
+    let head = repo.head_commit().ok().and_then(|head| head.tree().ok());
+    let unsettled: Vec<&str> = files
+        .iter()
+        .copied()
+        .filter(|file| {
+            !head
+                .as_ref()
+                .is_some_and(|head| converted_on_disk(repo, head, root, file))
+        })
+        .collect();
+    unsettled
+        .chunks(FILES_PER_RUN)
+        .flat_map(|files| {
+            let mut args = vec![
+                "--literal-pathspecs",
+                "diff",
+                "HEAD",
+                "-U0",
+                "--no-prefix",
+                "--no-color",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-renames",
+                "--",
+            ];
+            args.extend(files);
+            match output(root, &args) {
+                Ok(patch) => changing_final_newline(&patch),
+                Err(_) => files.iter().map(|file| file.to_string()).collect(),
+            }
+        })
+        .collect()
+}
+
+/// Whether the bytes of `file` in `head` and on disk differ in line endings
+/// alone.
+fn converted_on_disk(
+    repo: &gix::Repository,
+    head: &gix::Tree<'_>,
+    root: &Path,
+    file: &str,
+) -> bool {
+    if !in_working_tree(repo, root, file) {
+        return false;
+    }
+    let old = blob_at(repo, head, file).ok().flatten();
+    let new = read_untracked(&root.join(file), READ_LIMIT).ok().flatten();
+    old.zip(new)
+        .is_some_and(|(old, new)| differ_only_in_line_endings(&old, &new))
 }
 
 /// The files in a `git diff --no-prefix` patch whose final newline one
