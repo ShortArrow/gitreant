@@ -355,3 +355,17 @@ find: doctor::render(&reports, ping(cli.port()), cli.port())
 with: doctor::render(&reports, true, cli.port())
 run: --test doctor
 test: a_doctor_without_a_server_reports_git_and_no_server_on_the_port
+
+break: the diff of a commit loses the marker of a missing final newline
+file: src/git/detail.rs
+find: self.0.push_str("\n\\ No newline at end of file");
+with: self.0.push_str("");
+run: --test git_adapter
+test: a_changed_final_newline_shows_its_direction_and_is_no_line_ending_change
+
+break: uncommitted, a changed final newline is labelled as a line-ending change
+file: src/git/uncommitted.rs
+find: && !other_final_newline.contains(&entry.path);
+with: ;
+run: --test git_adapter
+test: a_changed_final_newline_shows_its_direction_and_is_no_line_ending_change

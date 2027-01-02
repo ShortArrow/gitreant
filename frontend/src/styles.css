@@ -2078,6 +2078,14 @@ mark.intra.eol-mark {
   font-size: 0.85em;
 }
 
+.no-newline {
+  margin-left: 8px;
+  font-size: 0.85em;
+  font-style: italic;
+  opacity: 0.75;
+  user-select: none;
+}
+
 .file-counts {
   flex: none;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;

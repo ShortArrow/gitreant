@@ -346,7 +346,13 @@ pub(super) fn unified(old: &[u8], new: &[u8]) -> String {
                     DiffLineKind::Remove => '-',
                 });
                 let text = String::from_utf8_lossy(content);
-                self.0.push_str(text.strip_suffix('\n').unwrap_or(&text));
+                match text.strip_suffix('\n') {
+                    Some(line) => self.0.push_str(line),
+                    None => {
+                        self.0.push_str(&text);
+                        self.0.push_str("\n\\ No newline at end of file");
+                    }
+                }
                 self.0.push('\n');
             }
             Ok(())
@@ -450,7 +456,7 @@ fn line_counts(old: &[u8], new: &[u8]) -> (usize, usize) {
 
 /// The two contents are different, but identical once every CR that ends a
 /// line is dropped.
-fn differ_only_in_line_endings(old: &[u8], new: &[u8]) -> bool {
+pub(super) fn differ_only_in_line_endings(old: &[u8], new: &[u8]) -> bool {
     fn without_cr_before_lf(data: &[u8]) -> Vec<u8> {
         let mut out = Vec::with_capacity(data.len());
         for (i, &b) in data.iter().enumerate() {

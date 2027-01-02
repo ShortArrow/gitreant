@@ -142,6 +142,9 @@ see the [README](../README.md); design decisions live in [adr/](adr/).
   (LF against CRLF) is labelled "Line endings only"; its diff marks the
   changed line ends and the header names the direction (`LF → CRLF` and so
   on). See [ADR 0029](adr/0029-line-ending-changes.md).
+  A removed or added line without a final newline says so in words; the words
+  are not part of the line and are not counted or copied. See
+  [ADR 0087](adr/0087-final-newline-in-words.md).
 - **Selecting lines.** Click a line number in a diff to select it
   (shift-click for a range), then copy the lines, a GitHub permalink, the
   permalink as a Markdown or a Typst link named by the file and its lines,

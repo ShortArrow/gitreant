@@ -10,11 +10,13 @@
 //! straight from disk, up to a size cap, and its `diff` attribute is looked
 //! up the way the commit diffs do (ADR 0033).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use super::command::{git, Locks};
-use super::detail::{line_count, unified, CommitDetail, FileChange, FileDiff};
+use super::detail::{
+    blob_at, differ_only_in_line_endings, line_count, unified, CommitDetail, FileChange, FileDiff,
+};
 use super::diff_attributes::DiffAttributes;
 use super::repo::open;
 
@@ -38,6 +40,10 @@ pub struct UncommittedPath {
 /// so a stray VM image or dataset never lands in memory or in a response.
 /// A file read whole, from the working tree or a commit, has the same limit.
 pub const READ_LIMIT: u64 = 4 * 1024 * 1024;
+
+/// Objects kept in memory while the changes are listed, so that files in one
+/// directory do not each read its tree again.
+const OBJECT_CACHE_BYTES: usize = 4 * 1024 * 1024;
 
 impl UncommittedPath {
     /// An untracked directory git lists as one entry (the default
@@ -63,7 +69,8 @@ pub fn uncommitted_paths(path: &Path) -> Vec<UncommittedPath> {
 /// HEAD as the only parent, and the changed files with line counts. Fails
 /// when there is no HEAD to compare against.
 pub fn read_uncommitted(path: &Path) -> Result<CommitDetail, String> {
-    let repo = open(path)?;
+    let mut repo = open(path)?;
+    repo.object_cache_size_if_unset(OBJECT_CACHE_BYTES);
     let head = repo
         .head_id()
         .map(|id| id.detach().to_string())
@@ -88,6 +95,16 @@ pub fn read_uncommitted(path: &Path) -> Result<CommitDetail, String> {
     )
     .map(|out| parse_numstat(&out))
     .ok();
+    let seem_endings_only: Vec<&str> = counts
+        .keys()
+        .filter(|file| {
+            beyond_endings
+                .as_ref()
+                .is_some_and(|rest| !rest.contains_key(*file))
+        })
+        .map(String::as_str)
+        .collect();
+    let other_final_newline = other_final_newline(&repo, path, &seem_endings_only);
     let files = uncommitted_paths(path)
         .into_iter()
         .map(|entry| {
@@ -103,7 +120,8 @@ pub fn read_uncommitted(path: &Path) -> Result<CommitDetail, String> {
                 && additions + deletions > 0
                 && beyond_endings
                     .as_ref()
-                    .is_some_and(|rest| !rest.contains_key(&entry.path));
+                    .is_some_and(|rest| !rest.contains_key(&entry.path))
+                && !other_final_newline.contains(&entry.path);
             FileChange {
                 path: entry.path,
                 status: entry.status,
@@ -225,6 +243,121 @@ fn diff_entry(
         text,
         lines,
     })
+}
+
+/// The files among `files` whose change adds or removes the final newline.
+/// A file whose bytes in HEAD and on disk differ in line endings alone is
+/// settled without git, which takes seconds to print the patch of thousands
+/// of converted files. A file git cannot be asked about counts as changing.
+fn other_final_newline(repo: &gix::Repository, root: &Path, files: &[&str]) -> HashSet<String> {
+    const FILES_PER_RUN: usize = 100;
+    let head = repo.head_commit().ok().and_then(|head| head.tree().ok());
+    let unsettled: Vec<&str> = files
+        .iter()
+        .copied()
+        .filter(|file| {
+            !head
+                .as_ref()
+                .is_some_and(|head| converted_on_disk(repo, head, root, file))
+        })
+        .collect();
+    unsettled
+        .chunks(FILES_PER_RUN)
+        .flat_map(|files| {
+            let mut args = vec![
+                "--literal-pathspecs",
+                "diff",
+                "HEAD",
+                "-U0",
+                "--no-prefix",
+                "--no-color",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-renames",
+                "--",
+            ];
+            args.extend(files);
+            match output(root, &args) {
+                Ok(patch) => changing_final_newline(&patch),
+                Err(_) => files.iter().map(|file| file.to_string()).collect(),
+            }
+        })
+        .collect()
+}
+
+/// Whether the bytes of `file` in `head` and on disk differ in line endings
+/// alone.
+fn converted_on_disk(
+    repo: &gix::Repository,
+    head: &gix::Tree<'_>,
+    root: &Path,
+    file: &str,
+) -> bool {
+    if !in_working_tree(repo, root, file) {
+        return false;
+    }
+    let old = blob_at(repo, head, file).ok().flatten();
+    let new = read_untracked(&root.join(file), READ_LIMIT).ok().flatten();
+    old.zip(new)
+        .is_some_and(|(old, new)| differ_only_in_line_endings(&old, &new))
+}
+
+/// The files in a `git diff --no-prefix` patch whose final newline one
+/// side has and the other lacks.
+fn changing_final_newline(patch: &str) -> HashSet<String> {
+    let mut changing = HashSet::new();
+    let mut file = String::new();
+    let mut in_hunks = false;
+    let mut line_before = "";
+    for line in patch.split('\n') {
+        if line.starts_with("diff --git ") {
+            in_hunks = false;
+        } else if line.starts_with("@@") {
+            in_hunks = true;
+        } else if !in_hunks {
+            if let Some(name) = line.strip_prefix("+++ ") {
+                file = unquoted(name.strip_suffix('\t').unwrap_or(name));
+            }
+        } else if line.starts_with('\\') && !line_before.starts_with(' ') && !changing.remove(&file)
+        {
+            changing.insert(file.clone());
+        }
+        line_before = line;
+    }
+    changing
+}
+
+/// A path as a patch header names it. Git puts quotes around a name that
+/// holds a quote, a backslash, a control character or, by default, bytes
+/// beyond ASCII, and escapes those as C does.
+fn unquoted(name: &str) -> String {
+    let Some(quoted) = name.strip_prefix('"').and_then(|n| n.strip_suffix('"')) else {
+        return name.to_string();
+    };
+    let mut bytes = quoted.bytes();
+    let mut out = Vec::new();
+    while let Some(byte) = bytes.next() {
+        if byte != b'\\' {
+            out.push(byte);
+            continue;
+        }
+        out.push(match bytes.next() {
+            Some(b'a') => 7,
+            Some(b'b') => 8,
+            Some(b't') => b'\t',
+            Some(b'n') => b'\n',
+            Some(b'v') => 11,
+            Some(b'f') => 12,
+            Some(b'r') => b'\r',
+            Some(first @ b'0'..=b'3') => bytes
+                .by_ref()
+                .take(2)
+                .fold(first - b'0', |value, digit| value << 3 | (digit & 7)),
+            Some(other) => other,
+            None => b'\\',
+        });
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// An untracked file's bytes, as git would see them: a symbolic link is
@@ -371,9 +504,9 @@ fn untracked_counts(
     }
 }
 
-/// Reduce `git diff` output to what the detail-pane diff carries: the hunks
-/// only (headers dropped), or a binary marker. A CR ending a line is kept. The "no newline at end of
-/// file" markers go too — the client renders hunk lines only.
+/// Reduce `git diff` output to the hunks only (headers dropped), or a binary
+/// marker. A CR ending a line is kept, as is git's marker for a missing final
+/// newline.
 fn parse_diff(out: &str) -> (bool, String) {
     if out.lines().any(|line| line.starts_with("Binary files ")) {
         return (true, String::new());
@@ -386,7 +519,7 @@ fn parse_diff(out: &str) -> (bool, String) {
         if line.starts_with("@@") {
             in_hunks = true;
         }
-        if !in_hunks || line.starts_with('\\') {
+        if !in_hunks {
             continue;
         }
         text.push_str(line);
@@ -452,13 +585,50 @@ mod tests {
         let out = "diff --git a/n.txt b/n.txt\nindex 5626abf..814f4a4 100644\n--- a/n.txt\n+++ b/n.txt\n@@ -1 +1,2 @@\n one\n+two\n\\ No newline at end of file\n";
         assert_eq!(
             parse_diff(out),
-            (false, "@@ -1 +1,2 @@\n one\n+two\n".to_string())
+            (
+                false,
+                "@@ -1 +1,2 @@\n one\n+two\n\\ No newline at end of file\n".to_string()
+            )
         );
         assert_eq!(
             parse_diff("diff --git a/i.png b/i.png\nBinary files a/i.png and b/i.png differ\n"),
             (true, String::new())
         );
         assert_eq!(parse_diff(""), (false, String::new()));
+    }
+
+    #[test]
+    fn a_patch_names_the_files_whose_final_newline_changes() {
+        let marker = "\\ No newline at end of file";
+        let file = |name: &str, hunk: String| {
+            format!("diff --git {name} {name}\n--- {name}\t\n+++ {name}\t\n@@ -1 +1 @@\n{hunk}")
+        };
+        let patch = [
+            file("lost it", format!("-a\n+a\n{marker}\n")),
+            file("gained", format!("-a\n{marker}\n+a\n")),
+            file("neither", format!("-a\n{marker}\n+a\r\n{marker}\n")),
+            file("context", format!("-a\n+b\n c\n{marker}\n")),
+            file(
+                "lines that look like headers",
+                format!("--- x\n+++ gained\n{marker}\n"),
+            ),
+            file(
+                r#""\346\227\245 \"b\" \\ \t""#,
+                format!("-a\n+a\n{marker}\n"),
+            ),
+        ]
+        .concat();
+        assert_eq!(
+            changing_final_newline(&patch),
+            [
+                "lost it",
+                "gained",
+                "lines that look like headers",
+                "日 \"b\" \\ \t",
+            ]
+            .map(String::from)
+            .into()
+        );
     }
 
     #[test]

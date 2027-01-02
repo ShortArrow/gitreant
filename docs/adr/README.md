@@ -94,3 +94,4 @@ are canonical; the files below are their English translations.
 | [0084](0084-say-when-the-server-finds-no-git.md) | Say when the server finds no git | Accepted |
 | [0085](0085-compare-a-commit-with-its-base.md) | Compare a commit with its base from where it parts from it | Accepted |
 | [0086](0086-chart-and-calendar-count-one-branch.md) | The chart and the calendar count one branch's commits | Accepted |
+| [0087](0087-final-newline-in-words.md) | Show a missing final newline in words on the line | Accepted |

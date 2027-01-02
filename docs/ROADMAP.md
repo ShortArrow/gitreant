@@ -105,12 +105,6 @@ keyed off the remote URL's host.
 
 ## Diff display (follow-ups to ADR 0029 / 0033)
 
-- **Show the end-of-file newline change** — removing or adding the final
-  newline shows identical `-x` / `+x` lines, because git's
-  "\ No newline at end of file" marker is dropped. The working-tree side
-  also labels such a file "line endings only" while the commit side does
-  not (`--ignore-cr-at-eol` ignores it, the blob comparison does not);
-  make both consistent
 - **Name endings exactly** — a lone CR at the end of a line (old Mac
   endings, a CR without LF) is called CRLF today, and with `a\r\r\n`-style
   input a CR can reach copied text
