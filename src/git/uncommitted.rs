@@ -10,7 +10,7 @@
 //! straight from disk, up to a size cap, and its `diff` attribute is looked
 //! up the way the commit diffs do (ADR 0033).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use super::command::{git, Locks};
@@ -88,6 +88,27 @@ pub fn read_uncommitted(path: &Path) -> Result<CommitDetail, String> {
     )
     .map(|out| parse_numstat(&out))
     .ok();
+    let seem_endings_only = beyond_endings
+        .as_ref()
+        .is_some_and(|rest| counts.keys().any(|file| !rest.contains_key(file)));
+    let other_final_newline = if seem_endings_only {
+        changing_final_newline(&output(
+            path,
+            &[
+                "diff",
+                "HEAD",
+                "-U0",
+                "-z",
+                "--no-prefix",
+                "--no-color",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-renames",
+            ],
+        )?)
+    } else {
+        HashSet::new()
+    };
     let files = uncommitted_paths(path)
         .into_iter()
         .map(|entry| {
@@ -103,7 +124,8 @@ pub fn read_uncommitted(path: &Path) -> Result<CommitDetail, String> {
                 && additions + deletions > 0
                 && beyond_endings
                     .as_ref()
-                    .is_some_and(|rest| !rest.contains_key(&entry.path));
+                    .is_some_and(|rest| !rest.contains_key(&entry.path))
+                && !other_final_newline.contains(&entry.path);
             FileChange {
                 path: entry.path,
                 status: entry.status,
@@ -225,6 +247,31 @@ fn diff_entry(
         text,
         lines,
     })
+}
+
+/// The files in a `git diff --no-prefix -z` patch whose final newline one
+/// side has and the other lacks.
+fn changing_final_newline(patch: &str) -> HashSet<String> {
+    let mut changing = HashSet::new();
+    let mut file = "";
+    let mut in_hunks = false;
+    let mut line_before = "";
+    for line in patch.split('\n') {
+        if line.starts_with("diff --git ") {
+            in_hunks = false;
+        } else if line.starts_with("@@") {
+            in_hunks = true;
+        } else if !in_hunks {
+            if let Some(name) = line.strip_prefix("+++ ") {
+                file = name.strip_suffix('\t').unwrap_or(name);
+            }
+        } else if line.starts_with('\\') && !line_before.starts_with(' ') && !changing.remove(file)
+        {
+            changing.insert(file.to_string());
+        }
+        line_before = line;
+    }
+    changing
 }
 
 /// An untracked file's bytes, as git would see them: a symbolic link is
@@ -371,9 +418,9 @@ fn untracked_counts(
     }
 }
 
-/// Reduce `git diff` output to what the detail-pane diff carries: the hunks
-/// only (headers dropped), or a binary marker. A CR ending a line is kept. The "no newline at end of
-/// file" markers go too — the client renders hunk lines only.
+/// Reduce `git diff` output to the hunks only (headers dropped), or a binary
+/// marker. A CR ending a line is kept, as is git's marker for a missing final
+/// newline.
 fn parse_diff(out: &str) -> (bool, String) {
     if out.lines().any(|line| line.starts_with("Binary files ")) {
         return (true, String::new());
@@ -386,7 +433,7 @@ fn parse_diff(out: &str) -> (bool, String) {
         if line.starts_with("@@") {
             in_hunks = true;
         }
-        if !in_hunks || line.starts_with('\\') {
+        if !in_hunks {
             continue;
         }
         text.push_str(line);
@@ -452,13 +499,36 @@ mod tests {
         let out = "diff --git a/n.txt b/n.txt\nindex 5626abf..814f4a4 100644\n--- a/n.txt\n+++ b/n.txt\n@@ -1 +1,2 @@\n one\n+two\n\\ No newline at end of file\n";
         assert_eq!(
             parse_diff(out),
-            (false, "@@ -1 +1,2 @@\n one\n+two\n".to_string())
+            (
+                false,
+                "@@ -1 +1,2 @@\n one\n+two\n\\ No newline at end of file\n".to_string()
+            )
         );
         assert_eq!(
             parse_diff("diff --git a/i.png b/i.png\nBinary files a/i.png and b/i.png differ\n"),
             (true, String::new())
         );
         assert_eq!(parse_diff(""), (false, String::new()));
+    }
+
+    #[test]
+    fn a_patch_names_the_files_whose_final_newline_changes() {
+        let marker = "\\ No newline at end of file";
+        let file = |name: &str, hunk: String| {
+            format!("diff --git {name} {name}\n--- {name}\t\n+++ {name}\t\n@@ -1 +1 @@\n{hunk}")
+        };
+        let patch = [
+            file("lost it", format!("-a\n+a\n{marker}\n")),
+            file("gained", format!("-a\n{marker}\n+a\n")),
+            file("neither", format!("-a\n{marker}\n+a\r\n{marker}\n")),
+            file("context", format!("-a\n+b\n c\n{marker}\n")),
+            file("lines that look like headers", "--- x\n+++ gained\n".into()),
+        ]
+        .concat();
+        assert_eq!(
+            changing_final_newline(&patch),
+            ["lost it", "gained"].map(String::from).into()
+        );
     }
 
     #[test]

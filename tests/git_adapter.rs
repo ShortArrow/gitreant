@@ -1152,6 +1152,101 @@ fn line_ending_only_changes_are_flagged_and_keep_their_carriage_returns() {
 }
 
 #[test]
+fn a_changed_final_newline_shows_its_direction_and_is_no_line_ending_change() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    git(dir, &["config", "core.autocrlf", "false"]);
+    let write = |lost: &str, gained: &str, mixed: &str| {
+        std::fs::write(dir.join("lost.txt"), lost).unwrap();
+        std::fs::write(dir.join("gained.txt"), gained).unwrap();
+        std::fs::write(dir.join("mixed.txt"), mixed).unwrap();
+    };
+    write("one\ntwo\n", "one\ntwo", "one\ntwo\n");
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    write("one\ntwo", "one\ntwo\n", "one\r\ntwo");
+
+    let marker = "\\ No newline at end of file\n";
+    let lost = format!("@@ -1,2 +1,2 @@\n one\n-two\n+two\n{marker}");
+    let gained = format!("@@ -1,2 +1,2 @@\n one\n-two\n{marker}+two\n");
+    let check = |files: &[FileChange]| {
+        let mut seen: Vec<_> = files
+            .iter()
+            .map(|f| (f.path.as_str(), f.additions, f.deletions, f.eol_only))
+            .collect();
+        seen.sort();
+        assert_eq!(
+            seen,
+            [
+                ("gained.txt", 1, 1, false),
+                ("lost.txt", 1, 1, false),
+                ("mixed.txt", 2, 2, false),
+            ]
+        );
+    };
+
+    let text = |file: &str| read_uncommitted_diff(dir, file).unwrap().text;
+    assert_eq!(text("lost.txt"), lost);
+    assert_eq!(text("gained.txt"), gained);
+    check(&read_uncommitted(dir).unwrap().files);
+
+    git(dir, &["add", "."]);
+    commit(dir, "change", 1001);
+    let head = read_repo(dir).unwrap().commits[0].id.clone();
+    let text = |file: &str| read_file_diff(dir, &head, file).unwrap().text;
+    assert_eq!(text("lost.txt"), lost);
+    assert_eq!(text("gained.txt"), gained);
+    check(&read_commit(dir, &head).unwrap().files);
+}
+
+#[test]
+fn a_file_stored_in_another_encoding_keeps_its_line_ending_label() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    git(dir, &["init", "-q", "-b", "main"]);
+    git(dir, &["config", "commit.gpgsign", "false"]);
+    git(dir, &["config", "core.autocrlf", "false"]);
+    let write = |ending: &str, gained: &str| {
+        let wide =
+            |text: String| -> Vec<u8> { text.encode_utf16().flat_map(u16::to_le_bytes).collect() };
+        std::fs::write(dir.join("ending.txt"), wide(format!("one{ending}"))).unwrap();
+        std::fs::write(dir.join("gained.txt"), wide(format!("one{gained}"))).unwrap();
+        let big_endian: Vec<u8> = format!("以上{ending}")
+            .encode_utf16()
+            .flat_map(u16::to_be_bytes)
+            .collect();
+        std::fs::write(dir.join("lost a b.be"), big_endian).unwrap();
+    };
+    std::fs::write(
+        dir.join(".gitattributes"),
+        "*.txt working-tree-encoding=UTF-16LE\n*.be working-tree-encoding=UTF-16BE\n",
+    )
+    .unwrap();
+    write("\n", "");
+    git(dir, &["add", "."]);
+    commit(dir, "root", 1000);
+    write("\r\n", "\n");
+    std::fs::write(dir.join("lost a b.be"), [0x4e, 0xe5, 0x4e, 0x0a]).unwrap();
+
+    let files = read_uncommitted(dir).unwrap().files;
+    let mut flags: Vec<_> = files
+        .iter()
+        .map(|f| (f.path.as_str(), f.eol_only))
+        .collect();
+    flags.sort();
+    assert_eq!(
+        flags,
+        [
+            ("ending.txt", true),
+            ("gained.txt", false),
+            ("lost a b.be", false)
+        ]
+    );
+}
+
+#[test]
 fn reads_a_file_on_the_side_a_diff_leads_to() {
     let tmp = tempfile::tempdir().unwrap();
     let repo = tmp.path().join("repo");

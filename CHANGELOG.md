@@ -33,6 +33,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A changed final newline now marks the side without one with "no newline at
+  end of file"; the words are not part of the line, counted or copied. Such
+  files are not labelled "Line endings only", even when their line endings
+  changed too
+  ([ADR 0087](https://github.com/ShortArrow/gitreant/blob/main/docs/adr/0087-final-newline-in-words.md)).
 - A tag or a branch whose name starts with a dash, which a clone can
   bring in, is deleted, merged and switched to as the ref it names. Git
   used to read such a name as an option: a tag called `-d-x` could not be

@@ -27,6 +27,9 @@ export interface SplitCell {
   /** This line's ending, set only when it differs from the paired line's:
    * the change a line-ending conversion makes, invisible in the text. */
   eol?: LineEnding;
+  /** This removed or added line ends the file without a newline, and the
+   * line paired with it, if any, does not. */
+  noNewline?: true;
 }
 
 /** A removed or added line before pairing: its text without the CR git
@@ -200,6 +203,7 @@ export function parseUnified(text: string): DiffHunk[] {
   let newNo = 0;
   let removes: RunCell[] = [];
   let adds: RunCell[] = [];
+  let last: RunCell | undefined;
 
   const settle = ({ cr: _cr, ...cell }: RunCell): SplitCell => cell;
   const flushRun = () => {
@@ -214,8 +218,12 @@ export function parseUnified(text: string): DiffHunk[] {
           right.segments = pair.new;
         }
         if (left.cr !== right.cr) {
-          left.eol = left.cr ? "CRLF" : "LF";
-          right.eol = right.cr ? "CRLF" : "LF";
+          if (!left.noNewline) left.eol = left.cr ? "CRLF" : "LF";
+          if (!right.noNewline) right.eol = right.cr ? "CRLF" : "LF";
+        }
+        if (left.noNewline && right.noNewline) {
+          delete left.noNewline;
+          delete right.noNewline;
         }
       }
       current?.rows.push({
@@ -249,11 +257,16 @@ export function parseUnified(text: string): DiffHunk[] {
     }
     if (!current) continue;
     if (line.startsWith("-")) {
-      removes.push({ no: oldNo++, kind: "remove", ...clean(line) });
+      last = { no: oldNo++, kind: "remove", ...clean(line) };
+      removes.push(last);
     } else if (line.startsWith("+")) {
-      adds.push({ no: newNo++, kind: "add", ...clean(line) });
+      last = { no: newNo++, kind: "add", ...clean(line) };
+      adds.push(last);
+    } else if (line.startsWith("\\")) {
+      if (last) last.noNewline = true;
     } else {
       flushRun();
+      last = undefined;
       const { text } = clean(line);
       current.rows.push({
         left: { no: oldNo++, text, kind: "context" },

@@ -653,6 +653,11 @@ function CellText({ cell }: { cell: SplitCell }) {
           {cell.eol === "CRLF" ? "␍␊" : "␊"}
         </mark>
       )}
+      {cell.noNewline && (
+        <span className="no-newline" data-testid="no-newline">
+          {t("noNewline")}
+        </span>
+      )}
     </>
   );
 }

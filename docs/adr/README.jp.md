@@ -90,3 +90,4 @@ gitreant の設計判断の記録。各 ADR は決定時点で凍結され、変
 | [0084](0084-say-when-the-server-finds-no-git.jp.md) | サーバが git を見つけられないときは、そう示す | Accepted |
 | [0085](0085-compare-a-commit-with-its-base.jp.md) | コミットを、ベースから分かれたところから比べる | Accepted |
 | [0086](0086-chart-and-calendar-count-one-branch.jp.md) | 行数のグラフとカレンダーは、1 つのブランチのコミットを数える | Accepted |
+| [0087](0087-final-newline-in-words.jp.md) | ファイル末尾の改行がないことを行に言葉で示す | Accepted |

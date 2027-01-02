@@ -346,7 +346,13 @@ pub(super) fn unified(old: &[u8], new: &[u8]) -> String {
                     DiffLineKind::Remove => '-',
                 });
                 let text = String::from_utf8_lossy(content);
-                self.0.push_str(text.strip_suffix('\n').unwrap_or(&text));
+                match text.strip_suffix('\n') {
+                    Some(line) => self.0.push_str(line),
+                    None => {
+                        self.0.push_str(&text);
+                        self.0.push_str("\n\\ No newline at end of file");
+                    }
+                }
                 self.0.push('\n');
             }
             Ok(())

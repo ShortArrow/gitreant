@@ -374,8 +374,9 @@ function makeRepoQ(): { main: string; worktree: string } {
 }
 
 /** repoR: line-ending conversions, committed and uncommitted. "convert"
- * turns eol.txt from LF to CRLF, edits text.txt and adds the binary
- * data.bin; the working tree then converts text.txt as well and leaves the
+ * turns eol.txt from LF to CRLF, takes the final newline off last.md, edits
+ * text.txt and adds the binary data.bin; the working tree then converts
+ * text.txt as well, puts the final newline back in last.md, and leaves the
  * binary blob.bin untracked. Endings stay byte-exact (no autocrlf). */
 function makeRepoR(): string {
   const dir = initRepo("repoR");
@@ -383,14 +384,17 @@ function makeRepoR(): string {
   const t = 1_700_000_000;
   writeFileSync(path.join(dir, "eol.txt"), "one\ntwo\n");
   writeFileSync(path.join(dir, "text.txt"), "one\n");
+  writeFileSync(path.join(dir, "last.md"), "one\ntwo\n");
   git(dir, ["add", "."]);
   commit(dir, "r-1", t);
   writeFileSync(path.join(dir, "eol.txt"), "one\r\ntwo\r\n");
   writeFileSync(path.join(dir, "text.txt"), "one\ntwo\n");
+  writeFileSync(path.join(dir, "last.md"), "one\ntwo");
   writeFileSync(path.join(dir, "data.bin"), Buffer.from([0, 1, 2, 3]));
   git(dir, ["add", "."]);
   commit(dir, "convert", t + 10);
   writeFileSync(path.join(dir, "text.txt"), "one\r\ntwo\r\n");
+  writeFileSync(path.join(dir, "last.md"), "one\ntwo\n");
   writeFileSync(path.join(dir, "blob.bin"), Buffer.from([0, 9, 9, 9]));
   return dir; // 2 commits, text.txt converted in the working tree
 }

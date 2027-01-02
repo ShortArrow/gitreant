@@ -4442,6 +4442,38 @@ test.describe.serial("gitreant UI", () => {
     }
   });
 
+  test("a changed final newline is written at the end of the line without it", async ({
+    page,
+  }) => {
+    await addRepo(page, fixtures.repoR);
+    await expect(page.locator('[data-tab-name="repoR"]')).toBeVisible();
+    const detail = page.getByTestId("commit-detail");
+    const file = detail.getByTestId("detail-file").filter({ hasText: "last.md" });
+    const pane = page.getByTestId("diff-pane");
+    const mark = pane.getByTestId("no-newline");
+
+    await page.getByTestId("commit-row").filter({ hasText: "convert" }).click();
+    await expect(file).toBeVisible();
+    await expect(file.getByTestId("file-eol")).toHaveCount(0);
+    await file.click();
+    await expect(mark).toHaveText("no newline at end of file");
+    await expect(pane.locator(".diff-line-add, .split-cell-add").getByTestId("no-newline")).toHaveCount(1);
+    await page.getByTestId("diff-close").click();
+
+    await page.locator(".commit-uncommitted").click();
+    await expect(file).toBeVisible();
+    await expect(file.getByTestId("file-eol")).toHaveCount(0);
+    await file.click();
+    await expect(mark).toHaveText("no newline at end of file");
+    await expect(pane.locator(".diff-line-remove, .split-cell-remove").getByTestId("no-newline")).toHaveCount(1);
+    await page.getByTestId("diff-close").click();
+
+    const repoR = page.locator('[data-repo-name="repoR"]');
+    await repoR.hover();
+    await repoR.getByTestId("repo-remove").click();
+    await expect(repoR).toHaveCount(0);
+  });
+
   test("a line-ending conversion is named and drawn, not shown as a rewrite", async ({
     page,
   }) => {

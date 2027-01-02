@@ -198,6 +198,62 @@ test("unpaired and context lines carry no ending mark and no CR", () => {
   expect(added.right).toEqual({ no: 2, text: "added", kind: "add" });
 });
 
+const NO_NEWLINE = "\\ No newline at end of file\n";
+
+test("a last line that lost or gained its newline is marked on the side without it", () => {
+  const [lost] = parseUnified(`@@ -1,2 +1,2 @@\n one\n-two\n+two\n${NO_NEWLINE}`);
+  expect(lost.rows).toHaveLength(2);
+  expect(lost.rows[1].left?.noNewline).toBeUndefined();
+  expect(lost.rows[1].right).toMatchObject({ no: 2, text: "two", noNewline: true });
+
+  const [gained] = parseUnified(`@@ -1,2 +1,2 @@\n one\n-two\n${NO_NEWLINE}+two\n`);
+  expect(gained.rows).toHaveLength(2);
+  expect(gained.rows[1].left).toMatchObject({ no: 2, text: "two", noNewline: true });
+  expect(gained.rows[1].right?.noNewline).toBeUndefined();
+});
+
+test("a missing final newline both sides share is not marked", () => {
+  const [edited] = parseUnified(
+    `@@ -1 +1 @@\n-one\n${NO_NEWLINE}+two\n${NO_NEWLINE}`,
+  );
+  expect(edited.rows).toHaveLength(1);
+  expect(edited.rows[0].left?.noNewline).toBeUndefined();
+  expect(edited.rows[0].right?.noNewline).toBeUndefined();
+
+  const [context] = parseUnified(`@@ -1,2 +1,2 @@\n-a\n+b\n end\n${NO_NEWLINE}`);
+  expect(context.rows).toHaveLength(2);
+  expect(context.rows[1].right).toEqual({ no: 2, text: "end", kind: "context" });
+});
+
+test("an added last line without a newline is marked", () => {
+  const [hunk] = parseUnified(`@@ -1 +1,2 @@\n one\n+two\n${NO_NEWLINE}`);
+  expect(hunk.rows[1].right).toMatchObject({ text: "two", noNewline: true });
+});
+
+test("a line without a newline names no line ending", () => {
+  const [hunk] = parseUnified(`@@ -1 +1 @@\n-one\r\n+one\n${NO_NEWLINE}`);
+  expect(hunk.rows[0].left?.eol).toBe("CRLF");
+  expect(hunk.rows[0].right?.eol).toBeUndefined();
+  expect(hunk.rows[0].right?.noNewline).toBe(true);
+  expect(eolChange([hunk])).toBeNull();
+});
+
+test("a CR at the end of a file is no line ending where neither side has a newline", () => {
+  const [hunk] = parseUnified(
+    `@@ -1 +1 @@\n-one\n${NO_NEWLINE}+one\r\n${NO_NEWLINE}`,
+  );
+  expect(hunk.rows[0].left?.eol).toBeUndefined();
+  expect(hunk.rows[0].right?.eol).toBeUndefined();
+  expect(eolChange([hunk])).toBeNull();
+});
+
+test("the missing newline is neither counted nor copied", () => {
+  const text = `@@ -1 +1 @@\n-one\n+one\n${NO_NEWLINE}`;
+  expect(diffCounts(text)).toEqual({ additions: 1, deletions: 1 });
+  const [hunk] = parseUnified(text);
+  expect(selectedLines(hunk.rows.map((row) => row.right))).toBe("one");
+});
+
 test("copied lines never include a carriage return", () => {
   const [hunk] = parseUnified("@@ -1 +1 @@\n-one\n+one\r\n");
   expect(selectedLines([hunk.rows[0].right])).toBe("one");
