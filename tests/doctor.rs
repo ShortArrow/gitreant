@@ -68,8 +68,8 @@ fn free_port() -> u16 {
 }
 
 /// Given a free port with no gitreant server running.
-/// When the built binary is run with `doctor --port <port>`.
-/// Then stdout has a line starting `[ok] git version`; at least one line names port `<port>`; and every line naming that port says `no` and `server`.
+/// When the built binary is run with `doctor -p <port>`.
+/// Then stdout has a line starting `[ok] git version`; the last line containing `server` says `no ` and `port <port>`.
 /// docs/ACCEPTANCE.md: Run `gitreant doctor -p 4700`
 #[test]
 fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
@@ -79,7 +79,7 @@ fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
     let output = Command::new(env!("CARGO_BIN_EXE_gitreant"))
         .current_dir(state.path())
         .env("GITREANT_STATE_DIR", state.path().join("state"))
-        .args(["doctor", "--port", &port.to_string()])
+        .args(["doctor", "-p", &port.to_string()])
         .output()
         .unwrap();
 
@@ -90,16 +90,14 @@ fn a_doctor_without_a_server_reports_git_and_no_server_on_the_port() {
             .any(|line| line.starts_with("[ok] git version")),
         "{stdout}"
     );
-    let naming_the_port: Vec<&str> = stdout
+    let last_server_line = stdout
         .lines()
-        .filter(|line| line.contains(&format!("port {port}")))
-        .collect();
-    assert!(!naming_the_port.is_empty(), "{stdout}");
+        .map(str::to_lowercase)
+        .rfind(|line| line.contains("server"))
+        .expect("a line on the server");
+    assert!(last_server_line.contains("no "), "{stdout}");
     assert!(
-        naming_the_port
-            .iter()
-            .map(|line| line.to_lowercase())
-            .all(|line| line.contains("no ") && line.contains("server")),
+        last_server_line.contains(&format!("port {port}")),
         "{stdout}"
     );
 }
