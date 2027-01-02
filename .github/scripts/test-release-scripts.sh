@@ -105,6 +105,43 @@ printf '# Changelog\n\n## [1.0.0] - 2026-10-10\n\n## [0.9.0] - 2026-10-01\n\n- x
 expect "an empty section fails" 1 \
   bash "$notes" 1.0.0 "$work/CHANGELOG-empty.md"
 
+cat >"$work/CHANGELOG-wrapped.md" <<'EOT'
+# Changelog
+
+## [1.1.0] - 2026-11-01
+
+### Added
+
+- An entry that goes on
+  over a second line
+  ([a link](https://example.invalid/a.md)).
+- A short entry.
+  - A nested entry that goes on
+    over a second line.
+
+A paragraph that goes on
+over a second line.
+
+```
+first  line
+  second line
+```
+EOT
+expect_output "a wrapped entry or paragraph is one line, and code keeps its lines" \
+  '### Added
+
+- An entry that goes on over a second line ([a link](https://example.invalid/a.md)).
+- A short entry.
+  - A nested entry that goes on over a second line.
+
+A paragraph that goes on over a second line.
+
+```
+first  line
+  second line
+```' \
+  bash "$notes" 1.1.0 "$work/CHANGELOG-wrapped.md"
+
 if [ "$failures" -ne 0 ]; then
   echo "$failures example(s) failed"
   exit 1

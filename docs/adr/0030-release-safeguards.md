@@ -43,7 +43,7 @@ The release flow of ssh-copy-id, by the same author, closes all of these.
   already published and nothing happens; on 404 it publishes; any other
   answer fails the job.
 - **`CHANGELOG.md` (Keep a Changelog) is the record of changes.** A
-  release's GitHub Release notes are its section, as written
+  release's GitHub Release notes are its section
   (`.github/scripts/release-notes.sh`). Since the text is copied into the
   release notes, links in it are absolute URLs. A prerelease keeps
   generated notes.
