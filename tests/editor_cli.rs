@@ -16,6 +16,10 @@ fn stdout(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
+/// Given an empty editor configuration.
+/// When the CLI lists, adds, replaces, and removes an editor.
+/// Then the lists, config file, and removal statuses show the expected results.
+/// docs/ACCEPTANCE.md: Run `gitreant editor remove acceptance`
 #[test]
 fn the_cli_adds_lists_and_removes_editors() {
     let tmp = tempfile::tempdir().unwrap();

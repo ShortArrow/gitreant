@@ -8,7 +8,7 @@
 # has the same Do text; or when a naming comment names a row that does not
 # name the test back or has no test function after it. In a table, a named
 # test has the form `tests/file.rs::test_name`, and a row without one
-# carries `no automated test` or `未作成`. A test in tests/*.rs names a row
+# carries `no test named` or `テスト名なし`. A test in tests/*.rs names a row
 # with `/// docs/ACCEPTANCE.md: the row's Do text`, and one test may name
 # several rows with several naming comments.
 #
@@ -19,7 +19,7 @@
 set -euo pipefail
 export LC_ALL=C
 
-marks=("no automated test" "未作成")
+marks=("no test named" "テスト名なし")
 if [ "$#" -gt 0 ]; then
   tables=("$@")
 else

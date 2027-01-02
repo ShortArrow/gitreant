@@ -355,3 +355,10 @@ find: live.sort_by_key(|record| record.port);
 with:
 run: --lib
 test: running_records_are_sorted_by_port
+
+break: removing an editor leaves it in the list
+file: src/main.rs
+find: list.retain(|editor| editor.name != *name);
+with: list.retain(|_| true);
+run: --test editor_cli
+test: the_cli_adds_lists_and_removes_editors

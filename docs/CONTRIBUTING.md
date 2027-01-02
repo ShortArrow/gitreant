@@ -109,7 +109,9 @@ its doc comment and names the row there with a line of the form
 `Automated test` column. The third columns of
 docs/ACCEPTANCE.md and docs/ACCEPTANCE.jp.md must have, row for row, the
 same named test, or a mark in both rows; either mark text counts. A row
-without a named test carries the mark (`no automated test` or `未作成`).
+without a named test carries the mark (`no test named` or `テスト名なし`).
+The mark says only that no test is named in that cell; other tests, such as
+the browser tests, may still cover the step.
 .github/scripts/check-acceptance-tests.sh fails CI when the third columns
 of the two files do not match row for row as described above, when a row
 has neither a named test nor the mark, or when a row and a test do not
