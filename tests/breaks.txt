@@ -348,3 +348,10 @@ find: live.sort_by_key(|record| record.port);
 with:
 run: --lib
 test: running_records_are_sorted_by_port
+
+break: doctor reports that a server is running whether or not one answers
+file: src/main.rs
+find: doctor::render(&reports, ping(cli.port()), cli.port())
+with: doctor::render(&reports, true, cli.port())
+run: --test doctor
+test: a_doctor_without_a_server_reports_git_and_no_server_on_the_port
